@@ -473,12 +473,14 @@ button.exp-tag:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .truenorth-timeline-item:hover .exp-node-rest {
+  .truenorth-timeline-item:hover .exp-node-rest,
+  .experience-timeline-item:hover .exp-node-rest {
     opacity: 0;
     translate: 0 -62%;
   }
 
-  .truenorth-timeline-item:hover .exp-node-alt {
+  .truenorth-timeline-item:hover .exp-node-alt,
+  .experience-timeline-item:hover .exp-node-alt {
     opacity: 1;
     translate: 0 0;
   }

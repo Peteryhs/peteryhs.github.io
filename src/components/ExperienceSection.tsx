@@ -1,11 +1,38 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { useMotionValueEvent, useScroll } from 'motion/react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { BlurFade } from './BlurFade'
 import { CategoryIcon, type IconKind } from './CategoryIcon'
 import { CompassRose } from './CompassRose'
 import { discover } from '../hooks/secrets'
 
 export type ExperienceId = 'next' | 'watcloud' | 'hacktheridge'
+
+interface ExperiencePhoto {
+  caption: string
+  src?: string
+  alt?: string
+}
+
+interface ExperienceHighlight {
+  id: string
+  title: string
+  teaser: string
+  problem: string
+  fix: string
+  bullet: string
+  result: { value: string; label: string }
+  photo: ExperiencePhoto
+}
 
 export interface ExperienceItem {
   id: ExperienceId
@@ -15,7 +42,9 @@ export interface ExperienceItem {
   period: string
   location: string
   summary: string
-  highlights?: string[]
+  focus?: string
+  highlights?: ExperienceHighlight[]
+  photo?: ExperiencePhoto
   tags?: string[]
   /** Phrases in the copy each tag points at, when the tag's own name never appears. */
   tagTerms?: Record<string, string[]>
@@ -31,6 +60,8 @@ const EXPERIENCE_ICON: Record<ExperienceId, IconKind> = {
   hacktheridge: 'hackathon',
 }
 
+// To add a photo, put an optimized image in public/experience/ and set `src` (e.g.
+// '/experience/watcloud-cluster.webp') and `alt` on the story's `photo`.
 export const experienceItems: ExperienceItem[] = [
   {
     id: 'next',
@@ -41,6 +72,8 @@ export const experienceItems: ExperienceItem[] = [
     location: 'Waterloo / Remote',
     summary:
       'Looking for my next engineering co-op term building distributed systems, cloud infrastructure, or applied ML.',
+    focus: 'distributed systems, cloud infra, applied ML',
+    photo: { caption: 'your team here?' },
     status: 'upcoming',
   },
   {
@@ -51,11 +84,41 @@ export const experienceItems: ExperienceItem[] = [
     period: 'Sep 2026 – Present',
     location: 'Waterloo, ON',
     summary:
-      'Operate production Slurm, Kubernetes, and Proxmox infrastructure serving 22 teams, labs, and course groups via Terraform, Ansible, and GitHub Actions.',
+      'Operate production Slurm, Kubernetes, and Proxmox infrastructure serving 22 teams, labs, and course groups.',
     highlights: [
-      'Root-caused recurring Terraform CI deadlocks by correlating GitHub Actions and Slurm logs, isolating mid-apply runner preemptions that stranded Azure Blob state locks.',
-      'Triaged on-call Prometheus alerts across vCluster and network targets, and hardened onboarding workflows with single-sourced configs and Sentry monitoring.',
-      'Designed an XFS project-quota overhaul to govern 60+ TB of shared cluster storage, backed by Slurm usage audits and Ansible provisioning.',
+      {
+        id: 'ci-reliability',
+        title: 'CI reliability',
+        teaser: 'Terraform CI kept deadlocking',
+        problem: 'Terraform CI runs deadlocked on a recurring basis.',
+        fix: 'Correlated GitHub Actions and Slurm logs; mid-apply runner preemptions were stranding Azure Blob state locks.',
+        bullet:
+          'Root-caused recurring Terraform CI deadlocks by correlating GitHub Actions and Slurm logs, isolating mid-apply runner preemptions that stranded Azure Blob state locks.',
+        result: { value: 'Unblocked', label: 'CI pipeline' },
+        photo: { caption: 'the cluster' },
+      },
+      {
+        id: 'on-call-monitoring',
+        title: 'On-call & monitoring',
+        teaser: 'Prometheus alerts across vCluster + network',
+        problem: 'Noisy alerts and fragile onboarding.',
+        fix: 'Triaged on-call Prometheus alerts; single-sourced onboarding configs.',
+        bullet:
+          'Triaged on-call Prometheus alerts across vCluster and network targets, and hardened onboarding workflows with single-sourced configs and Sentry monitoring.',
+        result: { value: 'Sentry', label: 'monitoring added' },
+        photo: { caption: 'on-call night' },
+      },
+      {
+        id: 'storage-governance',
+        title: 'Storage governance',
+        teaser: '60+ TB of shared cluster storage',
+        problem: 'Shared storage had no per-project limits.',
+        fix: 'Designed an XFS project-quota overhaul backed by Slurm usage audits and Ansible provisioning.',
+        bullet:
+          'Designed an XFS project-quota overhaul to govern 60+ TB of shared cluster storage, backed by Slurm usage audits and Ansible provisioning.',
+        result: { value: '60+ TB', label: 'governed' },
+        photo: { caption: 'quota day' },
+      },
     ],
     tags: ['Slurm', 'Kubernetes', 'Proxmox', 'Terraform', 'Ansible', 'Prometheus'],
     start: '2026-09',
@@ -70,8 +133,28 @@ export const experienceItems: ExperienceItem[] = [
     location: 'Oakville, ON',
     summary: 'Led software development and brand design for a hackathon serving 150+ participants.',
     highlights: [
-      'Architected the event web stack: landing page, backend SMTP mail, and DNS/domain infrastructure.',
-      'Contributed to 2× registration growth by modernizing the web platform and visual identity.',
+      {
+        id: 'event-web-stack',
+        title: 'Event web stack',
+        teaser: 'One home for the site, mail and domains',
+        problem: 'The event needed a site, mail and domains it owned.',
+        fix: 'Architected the landing page, backend SMTP mail, and DNS/domain infrastructure.',
+        bullet:
+          'Architected the event web stack: landing page, backend SMTP mail, and DNS/domain infrastructure.',
+        result: { value: '1 stack', label: 'site, mail, DNS' },
+        photo: { caption: 'launch day' },
+      },
+      {
+        id: 'brand-growth',
+        title: 'Brand & growth',
+        teaser: 'A sharper platform and visual identity',
+        problem: 'Dated platform and visual identity.',
+        fix: 'Modernized the web platform and brand.',
+        bullet:
+          'Contributed to 2× registration growth by modernizing the web platform and visual identity.',
+        result: { value: '2×', label: 'registrations' },
+        photo: { caption: 'the brand' },
+      },
     ],
     tags: ['Web Development', 'Brand Design', 'SMTP', 'DNS'],
     tagTerms: {
@@ -84,19 +167,14 @@ export const experienceItems: ExperienceItem[] = [
   },
 ]
 
-function fallbackAngleForId(id: ExperienceId) {
-  if (id === 'next') return -62
-  if (id === 'watcloud') return -90
-  if (id === 'hacktheridge') return -118
-  return 0
-}
-
-/** How long a role has run, for the timeline badge: "2 mo", "1y 9m". */
+/** How long a role has run, for the intro timeline badge: "2 mo", "1y 9m". */
 function tenure(item: ExperienceItem): string | null {
   if (!item.start) return item.status === 'upcoming' ? 'open' : null
   const [sy, sm] = item.start.split('-').map(Number)
   const now = new Date()
-  const [ey, em] = item.end ? item.end.split('-').map(Number) : [now.getFullYear(), now.getMonth() + 1]
+  const [ey, em] = item.end
+    ? item.end.split('-').map(Number)
+    : [now.getFullYear(), now.getMonth() + 1]
   const months = (ey - sy) * 12 + (em - sm)
   if (months < 1) return 'new'
   const years = Math.floor(months / 12)
@@ -112,7 +190,13 @@ function withTerms(text: string, item: ExperienceItem, activeTag: string | null)
     for (const term of item.tagTerms?.[tag] ?? [tag]) lookup.set(term.toLowerCase(), tag)
   }
   if (lookup.size === 0) return text
-  const pattern = new RegExp(`(${[...lookup.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})`, 'gi')
+  const pattern = new RegExp(
+    `(${[...lookup.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRegExp)
+      .join('|')})`,
+    'gi',
+  )
   return text.split(pattern).map((part, i) => {
     const tag = lookup.get(part.toLowerCase())
     if (!tag) return part
@@ -122,6 +206,66 @@ function withTerms(text: string, item: ExperienceItem, activeTag: string | null)
       </span>
     )
   })
+}
+
+function useExperienceTags() {
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
+  const active = hovered ?? pinned
+
+  // A pointer just passing over the tags should not count as finding anything.
+  useEffect(() => {
+    if (!hovered) return
+    const timer = window.setTimeout(() => discover('crossref'), 450)
+    return () => window.clearTimeout(timer)
+  }, [hovered])
+
+  return { active, pinned, setHovered, setPinned }
+}
+
+type ExperienceTagState = ReturnType<typeof useExperienceTags>
+
+function ExperienceTags({
+  item,
+  state,
+  interactive = false,
+}: {
+  item: ExperienceItem
+  state?: ExperienceTagState
+  interactive?: boolean
+}) {
+  if (!item.tags?.length) return null
+
+  return (
+    <div className="exp-tags" role="group" aria-label="Skills and areas">
+      {item.tags.map((tag) =>
+        !interactive || !state ? (
+          <span key={tag} className="exp-tag">
+            {tag}
+          </span>
+        ) : (
+          <button
+            key={tag}
+            type="button"
+            className={`exp-tag ${tag === state.active ? 'is-active' : ''}`}
+            aria-pressed={tag === state.pinned}
+            aria-label={`${tag}: highlight where it comes up`}
+            onMouseEnter={() => state.setHovered(tag)}
+            onMouseLeave={() => state.setHovered(null)}
+            onFocus={() => state.setHovered(tag)}
+            onBlur={() => state.setHovered(null)}
+            onClick={(event) => {
+              event.stopPropagation()
+              state.setPinned((current) => (current === tag ? null : tag))
+              discover('crossref')
+            }}
+          >
+            {tag}
+          </button>
+        ),
+      )}
+    </div>
+  )
 }
 
 function ExperienceCard({
@@ -136,29 +280,27 @@ function ExperienceCard({
   innerRef,
   dataExpId,
 }: {
-  children: React.ReactNode
+  children: ReactNode
   className?: string
-  onMouseEnter?: (e: MouseEvent<HTMLElement>) => void
-  onMouseLeave?: (e: MouseEvent<HTMLElement>) => void
-  onMouseMove?: (e: MouseEvent<HTMLElement>) => void
+  onMouseEnter?: (event: MouseEvent<HTMLElement>) => void
+  onMouseLeave?: (event: MouseEvent<HTMLElement>) => void
+  onMouseMove?: (event: MouseEvent<HTMLElement>) => void
   onClick?: () => void
   interactive?: boolean
   ariaLabel?: string
-  innerRef?: React.Ref<HTMLElement>
+  innerRef?: Ref<HTMLElement>
   dataExpId?: string
 }) {
-  const handleMouseMove = (e: MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    e.currentTarget.style.setProperty('--mouse-x', `${x}px`)
-    e.currentTarget.style.setProperty('--mouse-y', `${y}px`)
-    onMouseMove?.(e)
+  const handleMouseMove = (event: MouseEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    event.currentTarget.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`)
+    event.currentTarget.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`)
+    onMouseMove?.(event)
   }
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return
-    e.preventDefault()
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
     onClick?.()
   }
 
@@ -184,60 +326,499 @@ function ExperienceCard({
   )
 }
 
-function ExperienceBody({ item, interactiveTags }: { item: ExperienceItem; interactiveTags: boolean }) {
-  const [hovered, setHovered] = useState<string | null>(null)
-  const [pinned, setPinned] = useState<string | null>(null)
-  const active = hovered ?? pinned
+function ExperienceHeader({ item }: { item: ExperienceItem }) {
+  return (
+    <div className="exp-card-header">
+      <div className="exp-card-titles">
+        <h3 className="truenorth-card-title exp-card-org">
+          <CategoryIcon kind={EXPERIENCE_ICON[item.id]} className="category-icon-heading" />
+          {item.org}
+        </h3>
+        <p className="exp-card-role">{item.role}</p>
+      </div>
+      <div className="exp-card-meta">
+        <span className="exp-card-period">{item.period}</span>
+        <span className="exp-card-location">{item.location}</span>
+      </div>
+    </div>
+  )
+}
 
-  // A pointer just passing over the tags should not count as finding anything.
+interface PolaroidSheet {
+  id: string
+  src: string
+  photo: ExperiencePhoto
+  title?: string
+}
+
+function photoSheets(item: ExperienceItem): PolaroidSheet[] {
+  if (item.highlights?.length) {
+    return item.highlights.flatMap((highlight) =>
+      highlight.photo.src
+        ? [
+            {
+              id: highlight.id,
+              src: highlight.photo.src,
+              photo: highlight.photo,
+              title: highlight.title,
+            },
+          ]
+        : [],
+    )
+  }
+  return item.photo?.src ? [{ id: `${item.id}-photo`, src: item.photo.src, photo: item.photo }] : []
+}
+
+const SHEET_STEP = 0.39
+const STACK_HEIGHT = [300, 400, 500]
+
+function PolaroidStack({
+  item,
+  sheets,
+  activeId,
+  onSelect,
+}: {
+  item: ExperienceItem
+  sheets: PolaroidSheet[]
+  activeId: string | null
+  onSelect: (id: string) => void
+}) {
+  const shouldReduceMotion = useReducedMotion()
+  const count = sheets.length
+  if (!count) return null
+
+  const stackHeight = STACK_HEIGHT[Math.min(count, STACK_HEIGHT.length) - 1]
+  const activeIndex = Math.max(
+    0,
+    sheets.findIndex((sheet) => sheet.id === activeId),
+  )
+  const backIndices = sheets.map((_, i) => i).filter((i) => i !== activeIndex)
+  const slotTop = (slot: number) => `${(slot * SHEET_STEP * 100) / (1 + SHEET_STEP * (count - 1))}%`
+
+  return (
+    <motion.div
+      className={`experience-polaroid-stack ${count < 3 ? 'is-compact' : ''}`}
+      style={{ '--sheets': count, '--stack-height': `${stackHeight}px` } as CSSProperties}
+      data-sheets={count}
+      initial="rest"
+      animate="rest"
+      whileHover={shouldReduceMotion ? 'rest' : 'hover'}
+      aria-label={`${item.org} photo collection`}
+      variants={riseVariants}
+    >
+      {sheets.map((sheet, index) => {
+        const isActive = index === activeIndex
+        const slot = isActive ? count - 1 : backIndices.indexOf(index)
+        const shifted = !isActive && slot % 2 === 1
+        const rotation = isActive ? -2 : shifted ? 3 : -6
+        const custom = {
+          top: slotTop(slot),
+          x: shifted ? 10 : -6,
+          hoverX: shifted ? 15 : -10,
+          rotation,
+          hoverRotation: rotation + (isActive ? 0 : shifted ? 1 : -1),
+        }
+        const frame = (
+          <div className="experience-photo-frame">
+            <img src={sheet.src} alt={sheet.photo.alt ?? sheet.photo.caption} draggable={false} />
+          </div>
+        )
+
+        return (
+          <motion.figure
+            key={sheet.id}
+            className={`experience-polaroid ${isActive ? 'is-active' : ''} ${item.status === 'upcoming' ? 'is-upcoming' : ''}`}
+            custom={custom}
+            variants={{
+              rest: (c: typeof custom) => ({ top: c.top, x: c.x, rotate: c.rotation }),
+              hover: (c: typeof custom) => ({ top: c.top, x: c.hoverX, rotate: c.hoverRotation }),
+            }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 260, damping: 24, mass: 0.72 }
+            }
+            style={{ zIndex: slot + 1 }}
+            data-active={isActive}
+            data-slot={slot}
+          >
+            {sheet.title ? (
+              <button
+                type="button"
+                className="experience-polaroid-button"
+                aria-label={`Show story: ${sheet.title}`}
+                onClick={() => onSelect(sheet.id)}
+              >
+                {frame}
+              </button>
+            ) : (
+              frame
+            )}
+            <figcaption>{sheet.photo.caption}</figcaption>
+          </motion.figure>
+        )
+      })}
+    </motion.div>
+  )
+}
+
+const MORPH_SPRING = { type: 'spring', stiffness: 240, damping: 30, mass: 0.85 } as const
+
+const contentVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { duration: 0.18, delayChildren: 0.14, staggerChildren: 0.06 },
+  },
+  exit: { opacity: 0, transition: { duration: 0.14 } },
+}
+
+const riseVariants = {
+  hidden: { opacity: 0, y: 12, filter: 'blur(3px)' },
+  show: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+    transition: { type: 'spring', stiffness: 320, damping: 28 },
+  },
+  exit: { opacity: 0, y: -6, transition: { duration: 0.12 } },
+} as const
+
+function useMeasuredHeight<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null)
+  const [height, setHeight] = useState<number | null>(null)
+
   useEffect(() => {
-    if (!hovered) return
-    const timer = window.setTimeout(() => discover('crossref'), 450)
-    return () => window.clearTimeout(timer)
-  }, [hovered])
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setHeight(element.offsetHeight))
+    observer.observe(element)
+    setHeight(element.offsetHeight)
+    return () => observer.disconnect()
+  }, [])
+
+  return [ref, height] as const
+}
+
+function ExperienceRoleCard({
+  item,
+  expanded,
+  onExpand,
+}: {
+  item: ExperienceItem
+  expanded: boolean
+  onExpand: () => void
+}) {
+  const shouldReduceMotion = useReducedMotion()
+  const accordionId = useId()
+  const highlights = item.highlights ?? []
+  const firstHighlightId = highlights[0]?.id ?? null
+  const [openHighlightId, setOpenHighlightId] = useState<string | null>(firstHighlightId)
+  const [measureRef, measuredHeight] = useMeasuredHeight<HTMLDivElement>()
+  const tagState = useExperienceTags()
+  const sheets = photoSheets(item)
+  const [lastSheetId, setLastSheetId] = useState<string | null>(null)
+  const activeSheetId =
+    sheets.find((sheet) => sheet.id === openHighlightId)?.id ?? lastSheetId ?? sheets[0]?.id ?? null
+  const openHighlight = (id: string) => {
+    setOpenHighlightId(id)
+    if (sheets.some((sheet) => sheet.id === id)) setLastSheetId(id)
+  }
+
+  // Re-expanding starts on the first story (its photo is the one the compact card peeks at).
+  // Reset during render on expand, never on collapse: re-rendering exiting content strands it.
+  const [wasExpanded, setWasExpanded] = useState(expanded)
+  if (expanded !== wasExpanded) {
+    setWasExpanded(expanded)
+    if (expanded) {
+      setOpenHighlightId(firstHighlightId)
+      setLastSheetId(null)
+    }
+  }
+
+  const still = shouldReduceMotion
+  const sharedId = (part: string) => (still ? undefined : `exp-${part}-${item.id}`)
+  const morph = still ? { duration: 0 } : MORPH_SPRING
+  const collapsedPhoto = sheets[0]?.src
+
+  return (
+    <motion.div
+      className="experience-role-morph"
+      initial={false}
+      animate={{ height: measuredHeight ?? 'auto' }}
+      transition={morph}
+    >
+      <ExperienceCard
+        className={`experience-role-shell ${expanded ? 'is-expanded' : 'is-collapsed'} ${item.status === 'upcoming' ? 'exp-card-upcoming' : ''}`}
+        dataExpId={item.id}
+      >
+        <div ref={measureRef} className="experience-role-measure">
+          <LayoutGroup id={`exp-card-${item.id}`}>
+            {/* Swap instantly: shared layoutIds carry the org and dates across, and the
+                height spring morphs the card. Exit animations here could strand old content. */}
+            {expanded ? (
+              <motion.div
+                key="expanded"
+                className="experience-role-card"
+                variants={shouldReduceMotion ? undefined : contentVariants}
+                initial="hidden"
+                animate="show"
+              >
+                <div className={`experience-card-layout ${sheets.length ? '' : 'has-no-photos'}`}>
+                  <div className="experience-card-copy">
+                    <div className="exp-card-header">
+                      <div className="exp-card-titles">
+                        <h3 className="truenorth-card-title exp-card-org">
+                          <motion.span
+                            layoutId={sharedId('org')}
+                            transition={morph}
+                            className="experience-morph-org"
+                          >
+                            <CategoryIcon
+                              kind={EXPERIENCE_ICON[item.id]}
+                              className="category-icon-heading"
+                            />
+                            {item.org}
+                          </motion.span>
+                        </h3>
+                        <motion.p className="exp-card-role" variants={riseVariants}>
+                          {item.role}
+                        </motion.p>
+                      </div>
+                      <div className="exp-card-meta">
+                        <motion.span
+                          layoutId={sharedId('period')}
+                          transition={morph}
+                          className="exp-card-period"
+                        >
+                          {item.period}
+                        </motion.span>
+                        <motion.span className="exp-card-location" variants={riseVariants}>
+                          {item.location}
+                        </motion.span>
+                      </div>
+                    </div>
+
+                    <motion.p
+                      className="truenorth-card-body exp-card-summary"
+                      variants={riseVariants}
+                    >
+                      {withTerms(item.summary, item, tagState.active)}
+                    </motion.p>
+
+                    {highlights.length > 0 && (
+                      <div className="experience-highlights">
+                        {highlights.map((highlight) => {
+                          const isOpen = highlight.id === openHighlightId
+                          const triggerId = `${accordionId}-${highlight.id}-trigger`
+                          const panelId = `${accordionId}-${highlight.id}-panel`
+
+                          return (
+                            <motion.div
+                              key={highlight.id}
+                              variants={riseVariants}
+                              className={`experience-highlight ${isOpen ? 'is-open' : ''}`}
+                            >
+                              <h4>
+                                <button
+                                  id={triggerId}
+                                  type="button"
+                                  className="experience-highlight-trigger"
+                                  aria-expanded={isOpen}
+                                  aria-controls={panelId}
+                                  onClick={() => openHighlight(highlight.id)}
+                                >
+                                  <span className="experience-highlight-heading">
+                                    <span className="experience-highlight-title">
+                                      {highlight.title}
+                                    </span>
+                                    {!isOpen && (
+                                      <span className="experience-highlight-teaser">
+                                        {highlight.teaser}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <svg
+                                    className="experience-highlight-chevron"
+                                    viewBox="0 0 20 20"
+                                    fill="none"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="m5 7.5 5 5 5-5" />
+                                  </svg>
+                                </button>
+                              </h4>
+                              <AnimatePresence initial={false}>
+                                {isOpen && (
+                                  <motion.div
+                                    id={panelId}
+                                    role="region"
+                                    aria-labelledby={triggerId}
+                                    className="experience-highlight-panel"
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: 'auto', opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={
+                                      shouldReduceMotion
+                                        ? { duration: 0 }
+                                        : {
+                                            height: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
+                                            opacity: { duration: 0.2 },
+                                          }
+                                    }
+                                  >
+                                    <div className="experience-highlight-detail">
+                                      <p className="experience-detail-line">
+                                        <span className="experience-detail-label">Problem</span>
+                                        <span>
+                                          {withTerms(highlight.problem, item, tagState.active)}
+                                        </span>
+                                      </p>
+                                      <p className="experience-detail-line">
+                                        <span className="experience-detail-label">Fix</span>
+                                        <span>
+                                          {withTerms(highlight.fix, item, tagState.active)}
+                                        </span>
+                                      </p>
+                                      <p className="experience-detail-line">
+                                        <span className="experience-detail-label">Result</span>
+                                        <span>
+                                          <strong className="experience-result-value">
+                                            {highlight.result.value}
+                                          </strong>{' '}
+                                          {highlight.result.label}
+                                        </span>
+                                      </p>
+                                    </div>
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
+                            </motion.div>
+                          )
+                        })}
+                      </div>
+                    )}
+                    <motion.div className="experience-tags-rise" variants={riseVariants}>
+                      <ExperienceTags item={item} state={tagState} interactive />
+                    </motion.div>
+                  </div>
+
+                  <PolaroidStack
+                    item={item}
+                    sheets={sheets}
+                    activeId={activeSheetId}
+                    onSelect={openHighlight}
+                  />
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="collapsed"
+                className="experience-role-card is-collapsed"
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.2, delay: 0.08 } }}
+              >
+                <button
+                  type="button"
+                  className={`experience-collapsed-toggle ${collapsedPhoto ? 'has-photo' : ''}`}
+                  aria-label={`Expand ${item.org}`}
+                  aria-expanded={false}
+                  aria-controls={`experience-panel-${item.id}`}
+                  onClick={onExpand}
+                >
+                  <span className="experience-collapsed-copy">
+                    <motion.span
+                      layoutId={sharedId('org')}
+                      transition={morph}
+                      className="experience-collapsed-org"
+                    >
+                      <CategoryIcon
+                        kind={EXPERIENCE_ICON[item.id]}
+                        className="category-icon-heading"
+                      />
+                      {item.org}
+                    </motion.span>
+                    <span className="experience-collapsed-role">{item.role}</span>
+                    <motion.span
+                      layoutId={sharedId('period')}
+                      transition={morph}
+                      className="experience-collapsed-period"
+                    >
+                      {item.period}
+                    </motion.span>
+                  </span>
+                  {collapsedPhoto && (
+                    <span className="experience-collapsed-photo" aria-hidden="true">
+                      <span className="experience-collapsed-photo-frame">
+                        <img src={collapsedPhoto} alt="" draggable={false} />
+                      </span>
+                    </span>
+                  )}
+                  <motion.span
+                    className="experience-collapsed-plus"
+                    aria-hidden="true"
+                    initial={shouldReduceMotion ? false : { scale: 0.4, rotate: -90 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={morph}
+                  >
+                    <svg viewBox="0 0 20 20" fill="none">
+                      <path d="M10 4v12M4 10h12" />
+                    </svg>
+                  </motion.span>
+                </button>
+              </motion.div>
+            )}
+          </LayoutGroup>
+        </div>
+      </ExperienceCard>
+    </motion.div>
+  )
+}
+
+/** An upcoming role has no story to expand; keep its invitation in a compact row. */
+function UpcomingExperienceBanner({ item }: { item: ExperienceItem }) {
+  return (
+    <article className="experience-upcoming-banner" data-exp-id={item.id}>
+      <CategoryIcon kind={EXPERIENCE_ICON[item.id]} className="category-icon-heading" />
+      <div className="experience-upcoming-copy">
+        <h3>
+          {item.org} <span>· {item.role}</span>
+        </h3>
+        {item.focus && <p>{item.focus}</p>}
+      </div>
+      <span className="experience-upcoming-location">{item.location}</span>
+      <a className="experience-upcoming-contact" href="mailto:contact@mail.peteryhs.com">
+        Get in touch
+      </a>
+    </article>
+  )
+}
+
+/** Compact cards used by the clickable topics in the intro. */
+function ExperienceBody({
+  item,
+  interactiveTags,
+}: {
+  item: ExperienceItem
+  interactiveTags: boolean
+}) {
+  const tagState = useExperienceTags()
 
   return (
     <>
-      <p className="truenorth-card-body exp-card-summary">{withTerms(item.summary, item, active)}</p>
-
+      <p className="truenorth-card-body exp-card-summary">
+        {withTerms(item.summary, item, tagState.active)}
+      </p>
       {item.highlights && item.highlights.length > 0 && (
         <ul className="exp-highlights">
-          {item.highlights.map((bullet, bIdx) => (
-            <li key={bIdx} className="exp-highlight-item">
-              {withTerms(bullet, item, active)}
+          {item.highlights.map((highlight) => (
+            <li key={highlight.id} className="exp-highlight-item">
+              {withTerms(highlight.bullet, item, tagState.active)}
             </li>
           ))}
         </ul>
       )}
-
-      {item.tags && item.tags.length > 0 && (
-        <div className="exp-tags" role="group" aria-label="Skills and areas">
-          {item.tags.map((tag) => !interactiveTags ? (
-            <span key={tag} className="exp-tag">
-              {tag}
-            </span>
-          ) : (
-            <button
-              key={tag}
-              type="button"
-              className={`exp-tag ${tag === active ? 'is-active' : ''}`}
-              aria-pressed={tag === pinned}
-              aria-label={`${tag}: highlight where it comes up`}
-              onMouseEnter={() => setHovered(tag)}
-              onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(tag)}
-              onBlur={() => setHovered(null)}
-              onClick={(e) => {
-                e.stopPropagation()
-                setPinned((p) => (p === tag ? null : tag))
-                discover('crossref')
-              }}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-      )}
+      <ExperienceTags item={item} state={tagState} interactive={interactiveTags} />
     </>
   )
 }
@@ -253,31 +834,30 @@ export function ExperienceTimeline({
   onHoverId?: (id: ExperienceId) => void
   onManualHoverId?: (id: ExperienceId) => void
   onLeaveId?: () => void
-  registerCardRef?: (id: ExperienceId, el: HTMLElement | null) => void
+  registerCardRef?: (id: ExperienceId, element: HTMLElement | null) => void
 }) {
-  const items = filterId
-    ? experienceItems.filter((item) => item.id === filterId)
-    : experienceItems
+  const items = filterId ? experienceItems.filter((item) => item.id === filterId) : experienceItems
 
   return (
-    <div className="truenorth-timeline-container exp-timeline-container" aria-label="Experience timeline">
+    <div
+      className="truenorth-timeline-container exp-timeline-container"
+      aria-label="Experience timeline"
+    >
       <div className="truenorth-spine" aria-hidden="true" />
-
-      {items.map((item, idx) => {
+      {items.map((item, index) => {
         const isCurrent = item.status === 'current'
         const isUpcoming = item.status === 'upcoming'
 
         return (
           <BlurFade
             key={item.id}
-            delay={filterId ? 0.04 : 0.14 + idx * 0.1}
+            delay={filterId ? 0.04 : 0.14 + index * 0.1}
             duration={0.45}
             yOffset={10}
             inViewMargin="-50px"
           >
             <div className={`truenorth-timeline-item ${isUpcoming ? 'exp-item-upcoming' : ''}`}>
               <div className="truenorth-stem" aria-hidden="true" />
-
               <div
                 className="truenorth-year-node"
                 aria-label={`${item.org} — ${item.period}`}
@@ -288,11 +868,12 @@ export function ExperienceTimeline({
                 <span
                   className={`truenorth-year-text ${isCurrent ? 'exp-node-current' : ''} ${isUpcoming ? 'exp-node-upcoming' : ''}`}
                 >
-                  {isCurrent && <span className="exp-live-dot" aria-hidden="true" />}
                   {tenure(item) ? (
                     <span className="exp-node-swap">
                       <span className="exp-node-face exp-node-rest">{item.nodeLabel}</span>
-                      <span className="exp-node-face exp-node-alt" aria-hidden="true">{tenure(item)}</span>
+                      <span className="exp-node-face exp-node-alt" aria-hidden="true">
+                        {tenure(item)}
+                      </span>
                     </span>
                   ) : (
                     item.nodeLabel
@@ -303,7 +884,7 @@ export function ExperienceTimeline({
               <ExperienceCard
                 className={`truenorth-card exp-card ${isUpcoming ? 'exp-card-upcoming' : ''} ${filterId ? 'is-clickable' : ''}`}
                 dataExpId={item.id}
-                innerRef={(el) => registerCardRef?.(item.id, el)}
+                innerRef={(element) => registerCardRef?.(item.id, element)}
                 onMouseEnter={() => onHoverId?.(item.id)}
                 onMouseMove={() => onManualHoverId?.(item.id)}
                 onMouseLeave={onLeaveId}
@@ -312,22 +893,15 @@ export function ExperienceTimeline({
                 onClick={() => {
                   onHoverId?.(item.id)
                   if (filterId) {
-                    document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    document
+                      .getElementById('experience')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                     document.getElementById('experience-heading')?.focus({ preventScroll: true })
+                    window.dispatchEvent(new CustomEvent('experience:open', { detail: item.id }))
                   }
                 }}
               >
-                <div className="exp-card-header">
-                  <div className="exp-card-titles">
-                    <h3 className="truenorth-card-title exp-card-org"><CategoryIcon kind={EXPERIENCE_ICON[item.id]} className="category-icon-heading" />{item.org}</h3>
-                    <p className="exp-card-role">{item.role}</p>
-                  </div>
-                  <div className="exp-card-meta">
-                    <span className="exp-card-period">{item.period}</span>
-                    <span className="exp-card-location">{item.location}</span>
-                  </div>
-                </div>
-
+                <ExperienceHeader item={item} />
                 <ExperienceBody item={item} interactiveTags={!filterId} />
               </ExperienceCard>
             </div>
@@ -338,208 +912,179 @@ export function ExperienceTimeline({
   )
 }
 
-export function ExperienceSection() {
-  const [targetAngle, setTargetAngle] = useState(fallbackAngleForId('watcloud'))
-  const [activeId, setActiveId] = useState<ExperienceId>('watcloud')
-  const compassRef = useRef<HTMLDivElement>(null)
-  const cardRefs = useRef<Partial<Record<ExperienceId, HTMLElement | null>>>({})
-  const isManualHoverRef = useRef(false)
-  const pointerPositionRef = useRef({ x: -1, y: -1 })
-  const rafRef = useRef<number | null>(null)
-  const { scrollY } = useScroll()
+const SCROLL_CLEARANCE = 88
 
-  const calculateAngleForId = useCallback((id: ExperienceId) => {
-    const cardEl = cardRefs.current[id]
-    const compassEl = compassRef.current
-    if (!cardEl || !compassEl) {
-      return fallbackAngleForId(id)
-    }
-    const compassRect = compassEl.getBoundingClientRect()
-    const cardRect = cardEl.getBoundingClientRect()
-    const cx = compassRect.left + compassRect.width / 2
-    const cy = compassRect.top + compassRect.height / 2
-    const tx = cardRect.left + cardRect.width / 2
-    const ty = cardRect.top + cardRect.height / 2
-    const dx = tx - cx
-    const dy = ty - cy
-    const rad = Math.atan2(dx, -dy)
-    return (rad * 180) / Math.PI
-  }, [])
-
-  const syncCompassToId = useCallback(
-    (id: ExperienceId) => {
-      const angle = calculateAngleForId(id)
-      setTargetAngle(angle)
-      setActiveId(id)
-    },
-    [calculateAngleForId]
+export function ExperienceSection({ items = experienceItems }: { items?: ExperienceItem[] }) {
+  const [activeId, setActiveId] = useState<ExperienceId | null>(
+    () =>
+      (
+        items.find((item) => item.status === 'current') ??
+        items.find((item) => item.status !== 'upcoming')
+      )?.id ?? null,
   )
-
-  const handleHoverId = useCallback(
-    (id: ExperienceId) => {
-      syncCompassToId(id)
-    },
-    [syncCompassToId]
-  )
-
-  const handleManualHoverId = useCallback(
-    (id: ExperienceId) => {
-      isManualHoverRef.current = true
-      syncCompassToId(id)
-    },
-    [syncCompassToId]
-  )
-
-  const getClosestVisibleId = useCallback((): ExperienceId => {
-    const viewportTargetY = window.innerHeight * 0.52
-    let bestId: ExperienceId = activeId
-    let bestDistance = Infinity
-
-    experienceItems.forEach((item) => {
-      const el =
-        cardRefs.current[item.id] ??
-        document.querySelector<HTMLElement>(`.exp-card[data-exp-id="${item.id}"]`)
-      if (!el) return
-
-      const rect = el.getBoundingClientRect()
-      const visibleTop = Math.max(rect.top, 0)
-      const visibleBottom = Math.min(rect.bottom, window.innerHeight)
-      const visibleHeight = Math.max(0, visibleBottom - visibleTop)
-
-      if (visibleHeight < Math.min(rect.height * 0.22, 42)) return
-
-      const cardCenter = rect.top + rect.height / 2
-      const distance = Math.abs(cardCenter - viewportTargetY)
-
-      if (distance < bestDistance) {
-        bestDistance = distance
-        bestId = item.id
-      }
-    })
-
-    return bestId
-  }, [activeId])
-
-  const isPointerOverManualTarget = useCallback(() => {
-    const { x, y } = pointerPositionRef.current
-    if (x < 0 || y < 0) return false
-    const hoverTarget = document.elementFromPoint(x, y)
-    return Boolean(hoverTarget?.closest('.exp-card, .truenorth-year-node'))
-  }, [])
-
-  const syncCompassToScroll = useCallback(() => {
-    if (isManualHoverRef.current && isPointerOverManualTarget()) return
-    isManualHoverRef.current = false
-    syncCompassToId(getClosestVisibleId())
-  }, [getClosestVisibleId, isPointerOverManualTarget, syncCompassToId])
-
-  const handleLeaveId = useCallback(() => {
-    isManualHoverRef.current = false
-    syncCompassToScroll()
-  }, [syncCompassToScroll])
-
-  useMotionValueEvent(scrollY, 'change', () => {
-    if (rafRef.current !== null) return
-    rafRef.current = window.requestAnimationFrame(() => {
-      rafRef.current = null
-      syncCompassToScroll()
-    })
-  })
-
-  const registerCardRef = useCallback((id: ExperienceId, el: HTMLElement | null) => {
-    cardRefs.current[id] = el
-  }, [])
+  const [hoveredId, setHoveredId] = useState<ExperienceId | null>(null)
+  const [bearing, setBearing] = useState(0)
+  const compassRef = useRef<HTMLSpanElement | null>(null)
+  const panelRefs = useRef<Partial<Record<ExperienceId, HTMLDivElement | null>>>({})
+  const pointedId = hoveredId ?? activeId
 
   useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      pointerPositionRef.current = { x: event.clientX, y: event.clientY }
+    const open = (event: Event) => {
+      const id = (event as CustomEvent<ExperienceId>).detail
+      if (items.some((item) => item.id === id && item.status !== 'upcoming')) setActiveId(id)
     }
-    window.addEventListener('pointermove', handlePointerMove, { passive: true })
-    return () => window.removeEventListener('pointermove', handlePointerMove)
-  }, [])
+    window.addEventListener('experience:open', open)
+    return () => window.removeEventListener('experience:open', open)
+  }, [items])
+
+  // Collapsing a role above the picked one pulls the picked card up; keep it below the page header.
+  const pickRole = (id: ExperienceId) => {
+    const expanded = activeId ? panelRefs.current[activeId] : null
+    const picked = panelRefs.current[id]
+    if (
+      expanded &&
+      picked &&
+      id !== activeId &&
+      expanded.compareDocumentPosition(picked) & Node.DOCUMENT_POSITION_FOLLOWING
+    ) {
+      const delta = expanded.offsetHeight - picked.offsetHeight
+      const predictedTop = picked.getBoundingClientRect().top - delta
+      if (predictedTop < SCROLL_CLEARANCE) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.scrollBy({
+          top: predictedTop - SCROLL_CLEARANCE,
+          behavior: reduced ? 'auto' : 'smooth',
+        })
+      }
+    }
+    setActiveId(id)
+  }
 
   useEffect(() => {
-    syncCompassToId(activeId)
-
-    const handleResize = () => {
-      if (isManualHoverRef.current) {
-        syncCompassToId(activeId)
-        return
-      }
-      syncCompassToScroll()
+    if (!pointedId) return
+    let frame: number | null = null
+    const aim = () => {
+      frame = null
+      const compass = compassRef.current
+      const panel = panelRefs.current[pointedId]
+      if (!compass || !panel) return
+      const origin = compass.getBoundingClientRect()
+      const target = panel.getBoundingClientRect()
+      if (!origin.width || !origin.height) return // The rail is hidden on phones.
+      const dx = target.left + target.width / 2 - (origin.left + origin.width / 2)
+      const dy = target.top + target.height / 2 - (origin.top + origin.height / 2)
+      setBearing((Math.atan2(dx, -dy) * 180) / Math.PI)
     }
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [activeId, syncCompassToScroll, syncCompassToId])
-
-  useEffect(() => {
-    const queueScrollSync = () => {
-      if (rafRef.current !== null) return
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = null
-        syncCompassToScroll()
-      })
+    const scheduleAim = () => {
+      if (frame === null) frame = requestAnimationFrame(aim)
     }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          queueScrollSync()
-        }
-      },
-      {
-        rootMargin: '-15% 0px -25% 0px',
-        threshold: 0.4,
-      }
-    )
-
-    Object.values(cardRefs.current).forEach((el) => {
-      if (el) observer.observe(el)
-    })
-
-    window.addEventListener('scroll', queueScrollSync, { passive: true })
-    document.addEventListener('scroll', queueScrollSync, { passive: true, capture: true })
-    queueScrollSync()
-
+    aim()
+    // Re-aim while cards morph or stories resize, not just when hover starts.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleAim)
+    for (const panel of Object.values(panelRefs.current)) {
+      if (panel) observer?.observe(panel)
+    }
+    if (compassRef.current) observer?.observe(compassRef.current)
+    window.addEventListener('resize', scheduleAim)
+    window.addEventListener('scroll', scheduleAim, { passive: true })
     return () => {
-      observer.disconnect()
-      window.removeEventListener('scroll', queueScrollSync)
-      document.removeEventListener('scroll', queueScrollSync, { capture: true })
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current)
-        rafRef.current = null
-      }
+      observer?.disconnect()
+      window.removeEventListener('resize', scheduleAim)
+      window.removeEventListener('scroll', scheduleAim)
+      if (frame !== null) cancelAnimationFrame(frame)
     }
-  }, [syncCompassToScroll])
+  }, [pointedId])
 
   return (
-    <div className="truenorth-section-outer">
-      <div className="truenorth-compass-bg-outer" aria-hidden="true">
-        <div className="truenorth-compass-positioner" ref={compassRef}>
-          <CompassRose size="100%" angle={targetAngle} />
-        </div>
+    <section
+      className="longform-section experience-section"
+      id="experience"
+      aria-labelledby="experience-heading"
+    >
+      <BlurFade delay={0.06} duration={0.5} yOffset={10}>
+        <h2 id="experience-heading" className="longform-heading" tabIndex={-1}>
+          Experience
+        </h2>
+      </BlurFade>
+
+      <div className="experience-showcase">
+        <ol className="experience-timeline-list">
+          {items.map((item, index) => {
+            const isActive = activeId === item.id
+            const isUpcoming = item.status === 'upcoming'
+
+            return (
+              <li
+                key={item.id}
+                className={`experience-timeline-row ${isActive ? 'is-active' : ''}`}
+                onPointerEnter={(event) => {
+                  if (event.pointerType !== 'touch') setHoveredId(item.id)
+                }}
+                onPointerLeave={() => setHoveredId(null)}
+                onFocus={() => setHoveredId(item.id)}
+                onBlur={() => setHoveredId(null)}
+              >
+                <BlurFade delay={0.12 + index * 0.05} duration={0.45} yOffset={8}>
+                  <div className={`experience-timeline-item ${isActive ? 'is-active' : ''}`}>
+                    {isUpcoming ? (
+                      <span
+                        ref={compassRef}
+                        className="experience-compass px-tip-host"
+                        aria-hidden="true"
+                      >
+                        <span className="experience-compass-art">
+                          <CompassRose size={74} angle={bearing} />
+                        </span>
+                        <span className="px-tip" role="tooltip">
+                          Next chapter
+                        </span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`experience-tab ${isActive ? 'is-active' : ''}`}
+                        aria-expanded={isActive}
+                        aria-controls={`experience-panel-${item.id}`}
+                        aria-label={`${item.nodeLabel}: ${item.org}`}
+                        onClick={() => pickRole(item.id)}
+                      >
+                        {tenure(item) ? (
+                          <span className="exp-node-swap">
+                            <span className="exp-node-face exp-node-rest">{item.nodeLabel}</span>
+                            <span className="exp-node-face exp-node-alt" aria-hidden="true">
+                              {tenure(item)}
+                            </span>
+                          </span>
+                        ) : (
+                          item.nodeLabel
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    id={`experience-panel-${item.id}`}
+                    ref={(element) => {
+                      panelRefs.current[item.id] = element
+                    }}
+                    className="experience-panel"
+                  >
+                    {isUpcoming ? (
+                      <UpcomingExperienceBanner item={item} />
+                    ) : (
+                      <ExperienceRoleCard
+                        item={item}
+                        expanded={activeId === item.id}
+                        onExpand={() => pickRole(item.id)}
+                      />
+                    )}
+                  </div>
+                </BlurFade>
+              </li>
+            )
+          })}
+        </ol>
       </div>
-
-      <section
-        className="longform-section truenorth-section"
-        id="experience"
-        aria-labelledby="experience-heading"
-      >
-        <div className="truenorth-content-wrap">
-          <BlurFade delay={0.06} duration={0.5} yOffset={10}>
-            <h2 id="experience-heading" className="longform-heading" tabIndex={-1}>
-              Experience
-            </h2>
-          </BlurFade>
-
-          <ExperienceTimeline
-            onHoverId={handleHoverId}
-            onManualHoverId={handleManualHoverId}
-            onLeaveId={handleLeaveId}
-            registerCardRef={registerCardRef}
-          />
-        </div>
-      </section>
-    </div>
+    </section>
   )
 }
