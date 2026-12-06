@@ -10,6 +10,7 @@ import { useGitHubStars } from '../hooks/useGitHubStars'
 import { setProjectHover, useIsProjectHovered } from '../hooks/projectHover'
 import { openProject, projectHref } from '../hooks/useRoute'
 import { PixelTip } from './PixelTip'
+import { HeadingGrowth } from './HeadingGrowth'
 
 export function GithubIcon({ className = '' }: { className?: string }) {
   return (
@@ -313,7 +314,7 @@ export function ProjectsSection() {
     <section className="longform-section projects-section" id="projects" aria-labelledby="projects-heading">
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="projects-heading" className="longform-heading">
-          Projects
+          <HeadingGrowth material="sand">Projects</HeadingGrowth>
         </h2>
       </BlurFade>
 

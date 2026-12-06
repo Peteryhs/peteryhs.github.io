@@ -29,6 +29,7 @@ import {
 } from './components/ContactSection'
 import { TrueNorthTimeline } from './components/TrueNorth'
 import { ExperienceSection, ExperienceTimeline } from './components/ExperienceSection'
+import { HeadingGrowth } from './components/HeadingGrowth'
 import { BottomBounceEffect } from './components/BottomBounceEffect'
 import { CommandPalette, CommandPaletteTrigger } from './components/CommandPalette'
 import { CaseStudyPage, CaseBack } from './components/CaseStudyPage'
@@ -234,7 +235,7 @@ function LongFormSection({ topicId }: { topicId: 'about' | 'projects' | 'passion
           <div className="about-longform-inner">
             <BlurFade delay={0.06} duration={0.5} yOffset={10}>
               <h2 id="about-heading" className="longform-heading">
-                About Me
+                <HeadingGrowth material="snow">About Me</HeadingGrowth>
               </h2>
             </BlurFade>
             <AboutBentoGrid />

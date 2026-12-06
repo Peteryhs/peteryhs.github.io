@@ -1,0 +1,211 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import {
+  buildGlyphMask,
+  CELL,
+  createSim,
+  isAsleep,
+  paintSim,
+  PAD_BOTTOM,
+  PAD_SIDE,
+  PAD_TOP,
+  setPointer,
+  settleSim,
+  stepSim,
+  wake,
+  type GrowthMaterial,
+  type GrowthSim,
+} from './headingGrowthEngine'
+import { readThemeColors, watchTheme } from './themeColors'
+
+const TICK_MS = 1000 / 30
+
+export function HeadingGrowth({
+  material,
+  children,
+}: {
+  material: GrowthMaterial
+  children: ReactNode
+}) {
+  const rootRef = useRef<HTMLSpanElement | null>(null)
+  const textRef = useRef<HTMLSpanElement | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    const root = rootRef.current
+    const text = textRef.current
+    const canvas = canvasRef.current
+    const heading = root?.closest('h2') ?? null
+    if (!root || !text || !canvas || typeof IntersectionObserver === 'undefined') return
+    const ctx = () => canvas.getContext('2d')
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const finePointer = window.matchMedia('(pointer: fine)').matches
+    let theme = readThemeColors()
+    let sim: GrowthSim | null = null
+    let image: ImageData | null = null
+    let pixels: Uint32Array | null = null
+    let started = false
+    let onScreen = false
+    let disposed = false
+    let building = 0
+    let raf = 0
+    let last = 0
+    let acc = 0
+
+    const paint = () => {
+      const target = ctx()
+      if (!sim || !image || !pixels || !target) return
+      paintSim(sim, pixels, theme)
+      target.putImageData(image, 0, 0)
+    }
+
+    const frame = (now: number) => {
+      raf = 0
+      if (!sim || disposed || !onScreen) return
+      if (!last) last = now
+      acc += now - last
+      last = now
+      let ticks = 0
+      while (acc >= TICK_MS && ticks < 3) {
+        stepSim(sim)
+        acc -= TICK_MS
+        ticks++
+      }
+      if (acc > TICK_MS * 3) acc = 0
+      if (ticks) paint()
+      if (isAsleep(sim)) last = 0
+      else raf = requestAnimationFrame(frame)
+    }
+
+    const schedule = () => {
+      if (raf || !sim || !started || !onScreen || reduced || isAsleep(sim)) return
+      last = 0
+      acc = 0
+      raf = requestAnimationFrame(frame)
+    }
+
+    const build = async (settleNow: boolean) => {
+      const id = ++building
+      if (document.fonts?.ready) await document.fonts.ready
+      if (disposed || id !== building) return
+      const rootRect = root.getBoundingClientRect()
+      if (!rootRect.width || !rootRect.height) return
+
+      const probe = document.createElement('span')
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+      text.appendChild(probe)
+      const baseline = probe.getBoundingClientRect().bottom - rootRect.top
+      probe.remove()
+
+      const style = getComputedStyle(text)
+      const cols = Math.ceil((rootRect.width + PAD_SIDE * 2) / CELL)
+      const rows = Math.ceil((rootRect.height + PAD_TOP + PAD_BOTTOM) / CELL)
+      const solid = buildGlyphMask({
+        text: text.textContent ?? '',
+        font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+        letterSpacing: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing,
+        x: PAD_SIDE + (text.getBoundingClientRect().left - rootRect.left),
+        baseline: PAD_TOP + baseline,
+        cols,
+        rows,
+      })
+
+      sim = createSim(
+        material,
+        cols,
+        rows,
+        solid,
+        Math.floor(PAD_TOP / CELL),
+        Math.floor((PAD_TOP + rootRect.height) / CELL),
+        material === 'snow' ? 11 : material === 'sand' ? 23 : 37,
+      )
+      canvas.width = cols
+      canvas.height = rows
+      canvas.style.width = `${cols * CELL}px`
+      canvas.style.height = `${rows * CELL}px`
+      image = new ImageData(cols, rows)
+      pixels = new Uint32Array(image.data.buffer)
+      if (reduced || settleNow) settleSim(sim)
+      paint()
+      schedule()
+    }
+
+    const begin = () => {
+      if (started) return
+      started = true
+      void build(reduced)
+    }
+    if (reduced) begin()
+
+    const intersection = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          onScreen = entry.isIntersecting
+          if (entry.intersectionRatio >= 0.6) begin()
+        }
+        if (onScreen) schedule()
+      },
+      { threshold: [0, 0.6] },
+    )
+    intersection.observe(root)
+
+    const resize =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (sim) void build(isAsleep(sim))
+          })
+    resize?.observe(text)
+
+    const onFontsDone = () => {
+      if (sim) void build(isAsleep(sim))
+    }
+    document.fonts?.addEventListener?.('loadingdone', onFontsDone)
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!sim) return
+      const box = canvas.getBoundingClientRect()
+      setPointer(sim, {
+        col: Math.floor((event.clientX - box.left) / CELL),
+        row: Math.floor((event.clientY - box.top) / CELL),
+      })
+      wake(sim)
+      schedule()
+    }
+    const onPointerLeave = () => {
+      if (!sim) return
+      setPointer(sim, null)
+      schedule()
+    }
+    const interactive = finePointer && !reduced
+    if (interactive) {
+      heading?.addEventListener('pointermove', onPointerMove)
+      heading?.addEventListener('pointerleave', onPointerLeave)
+    }
+
+    const unwatchTheme = watchTheme(() => {
+      theme = readThemeColors()
+      paint()
+    })
+
+    return () => {
+      disposed = true
+      if (raf) cancelAnimationFrame(raf)
+      intersection.disconnect()
+      resize?.disconnect()
+      document.fonts?.removeEventListener?.('loadingdone', onFontsDone)
+      heading?.removeEventListener('pointermove', onPointerMove)
+      heading?.removeEventListener('pointerleave', onPointerLeave)
+      unwatchTheme()
+    }
+  }, [material])
+
+  return (
+    <span ref={rootRef} className="heading-growth">
+      <span ref={textRef} className="heading-growth-text">
+        {children}
+      </span>
+      <canvas ref={canvasRef} aria-hidden="true" />
+    </span>
+  )
+}

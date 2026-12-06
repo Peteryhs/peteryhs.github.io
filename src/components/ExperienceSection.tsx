@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -14,6 +16,9 @@ import { BlurFade } from './BlurFade'
 import { CategoryIcon, type IconKind } from './CategoryIcon'
 import { CompassRose } from './CompassRose'
 import { discover } from '../hooks/secrets'
+import { HeadingGrowth } from './HeadingGrowth'
+import { ExperienceBackdrop } from './experience-backdrops/ExperienceBackdrop'
+import { ExperienceBackdropPicker, useExperienceBackdropKind } from './experience-backdrops/picker'
 
 export type ExperienceId = 'next' | 'watcloud' | 'hacktheridge'
 
@@ -166,6 +171,16 @@ export const experienceItems: ExperienceItem[] = [
     status: 'past',
   },
 ]
+
+function tenureMonths(item: ExperienceItem): number | null {
+  if (!item.start) return null
+  const [sy, sm] = item.start.split('-').map(Number)
+  const now = new Date()
+  const [ey, em] = item.end
+    ? item.end.split('-').map(Number)
+    : [now.getFullYear(), now.getMonth() + 1]
+  return (ey - sy) * 12 + (em - sm)
+}
 
 /** How long a role has run, for the intro timeline badge: "2 mo", "1y 9m". */
 function tenure(item: ExperienceItem): string | null {
@@ -504,10 +519,12 @@ function ExperienceRoleCard({
   item,
   expanded,
   onExpand,
+  onStoryChange,
 }: {
   item: ExperienceItem
   expanded: boolean
   onExpand: () => void
+  onStoryChange?: (storyId: string | null, index: number) => void
 }) {
   const shouldReduceMotion = useReducedMotion()
   const accordionId = useId()
@@ -524,6 +541,14 @@ function ExperienceRoleCard({
     setOpenHighlightId(id)
     if (sheets.some((sheet) => sheet.id === id)) setLastSheetId(id)
   }
+
+  useEffect(() => {
+    if (!expanded) return
+    onStoryChange?.(
+      openHighlightId,
+      highlights.findIndex((highlight) => highlight.id === openHighlightId),
+    )
+  }, [expanded, openHighlightId])
 
   // Re-expanding starts on the first story (its photo is the one the compact card peeks at).
   // Reset during render on expand, never on collapse: re-rendering exiting content strands it.
@@ -923,6 +948,21 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
       )?.id ?? null,
   )
   const [hoveredId, setHoveredId] = useState<ExperienceId | null>(null)
+  const [story, setStory] = useState<{ id: string | null; index: number }>({ id: null, index: -1 })
+  const [backdropKind, setBackdropKind] = useExperienceBackdropKind()
+  const backdropItems = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.id,
+        upcoming: item.status === 'upcoming',
+        months: tenureMonths(item),
+      })),
+    [items],
+  )
+  const handleStoryChange = useCallback(
+    (id: string | null, index: number) => setStory({ id, index }),
+    [],
+  )
   const [bearing, setBearing] = useState(0)
   const compassRef = useRef<HTMLSpanElement | null>(null)
   const panelRefs = useRef<Partial<Record<ExperienceId, HTMLDivElement | null>>>({})
@@ -995,7 +1035,7 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
     }
   }, [pointedId])
 
-  return (
+  const section = (
     <section
       className="longform-section experience-section"
       id="experience"
@@ -1003,7 +1043,7 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
     >
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="experience-heading" className="longform-heading" tabIndex={-1}>
-          Experience
+          <HeadingGrowth material="moss">Experience</HeadingGrowth>
         </h2>
       </BlurFade>
 
@@ -1076,6 +1116,7 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
                         item={item}
                         expanded={activeId === item.id}
                         onExpand={() => pickRole(item.id)}
+                        onStoryChange={handleStoryChange}
                       />
                     )}
                   </div>
@@ -1086,5 +1127,22 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
         </ol>
       </div>
     </section>
+  )
+
+  if (backdropKind === null) return section
+
+  return (
+    <div className="experience-section-outer">
+      <ExperienceBackdrop
+        kind={backdropKind}
+        items={backdropItems}
+        activeId={activeId}
+        hoveredId={hoveredId}
+        storyId={story.id}
+        storyIndex={story.index}
+      />
+      {section}
+      <ExperienceBackdropPicker kind={backdropKind} onChange={setBackdropKind} />
+    </div>
   )
 }
