@@ -671,7 +671,7 @@ button.hobbies-ign-badge:focus-visible {
 }
 
 .contact-clock-time {
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }

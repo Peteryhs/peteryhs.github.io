@@ -307,7 +307,7 @@ export function getTapestryPalette(mood: WeatherMood): TapestryPalette {
     white: isDark ? [246, 248, 252] : [255, 255, 255],
     birdBody: isDark ? [252, 200, 62] : [246, 188, 38],
     birdBeak: isDark ? [244, 80, 76] : [226, 56, 56],
-    paper: isDark ? '#161618' : '#fbfaf7',
+    paper: isDark ? '#181613' : '#fbfaf7',
   }
 }
 

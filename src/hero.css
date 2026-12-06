@@ -1410,16 +1410,16 @@ html.mc-on *:not(input, textarea, select, [contenteditable='true']) {
 }
 
 .mc-bin-text {
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 6.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.04em;
   user-select: none;
   fill: light-dark(#248a42, #258d3e);
 }
 
 .mc-bin-text .mc-b1 {
-  font-weight: 700;
+  font-weight: 500;
   fill: light-dark(#0c5e24, #63f57d);
 }
 

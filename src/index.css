@@ -19,7 +19,7 @@
   --accent-color: #3b82f6;
 
   /* Shared layout, spacing & typography tokens */
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --content-max-width: 58rem;
   --gutter-x: clamp(1.5rem, 3.2vw, 4.5rem);
   --section-pad-y: clamp(2.75rem, 4.5vw, 3.75rem);
@@ -64,7 +64,7 @@
 html.dark,
 :root.dark {
   color-scheme: dark;
-  --paper: #161618;
+  --paper: #181613;
   --surface: var(--paper);
   --surface-alt: rgba(242, 238, 232, 0.06);
   --ink: #f2eee8;
@@ -75,20 +75,20 @@ html.dark,
   --hover: rgba(92, 74, 56, 0.7);
   --hover-active: #6e5741;
 
-  --cursor-bg: rgba(22, 22, 24, 0.94);
-  --cursor-border: rgba(255, 255, 255, 0.14);
+  --cursor-bg: rgba(24, 22, 19, 0.94);
+  --cursor-border: rgba(242, 238, 232, 0.14);
   --cursor-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.5),
     0 8px 20px -2px rgba(0, 0, 0, 0.35);
 
   --bento-bg: var(--paper);
-  --bento-border: rgba(255, 255, 255, 0.12);
-  --bento-border-hover: rgba(255, 255, 255, 0.26);
+  --bento-border: rgba(242, 238, 232, 0.13);
+  --bento-border-hover: rgba(242, 238, 232, 0.28);
   --bento-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   --bento-shadow-hover: 0 14px 36px -4px rgba(0, 0, 0, 0.6),
-    0 -20px 80px -20px rgba(255, 255, 255, 0.08) inset;
+    0 -20px 80px -20px rgba(242, 238, 232, 0.08) inset;
   --bento-spotlight: radial-gradient(
     450px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    rgba(255, 255, 255, 0.07),
+    rgba(242, 238, 232, 0.07),
     transparent 80%
   );
 }
@@ -97,7 +97,7 @@ html.dark,
   html:not(.light),
   :root:not(.light) {
     color-scheme: dark;
-    --paper: #161618;
+    --paper: #181613;
     --surface: var(--paper);
     --surface-alt: rgba(242, 238, 232, 0.06);
     --ink: #f2eee8;
@@ -108,20 +108,20 @@ html.dark,
     --hover: rgba(92, 74, 56, 0.7);
     --hover-active: #6e5741;
 
-    --cursor-bg: rgba(22, 22, 24, 0.94);
-    --cursor-border: rgba(255, 255, 255, 0.14);
+    --cursor-bg: rgba(24, 22, 19, 0.94);
+    --cursor-border: rgba(242, 238, 232, 0.14);
     --cursor-shadow: 0 18px 40px -6px rgba(0, 0, 0, 0.5),
       0 8px 20px -2px rgba(0, 0, 0, 0.35);
 
     --bento-bg: var(--paper);
-    --bento-border: rgba(255, 255, 255, 0.12);
-    --bento-border-hover: rgba(255, 255, 255, 0.26);
+    --bento-border: rgba(242, 238, 232, 0.13);
+    --bento-border-hover: rgba(242, 238, 232, 0.28);
     --bento-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
     --bento-shadow-hover: 0 14px 36px -4px rgba(0, 0, 0, 0.6),
-      0 -20px 80px -20px rgba(255, 255, 255, 0.08) inset;
+      0 -20px 80px -20px rgba(242, 238, 232, 0.08) inset;
     --bento-spotlight: radial-gradient(
       450px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-      rgba(255, 255, 255, 0.07),
+      rgba(242, 238, 232, 0.07),
       transparent 80%
     );
   }
@@ -428,7 +428,7 @@ main {
 }
 
 .bento-card-subtitle {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--font-main) !important;
   font-size: 0.85rem !important;
   font-weight: 500 !important;
   color: var(--muted) !important;
@@ -474,7 +474,7 @@ main {
 }
 
 .bento-lang-primary {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--font-main) !important;
   font-size: 0.95rem !important;
   font-weight: 500 !important;
   margin: 0.15rem 0 0 !important;
@@ -489,7 +489,7 @@ main {
 }
 
 .bento-lang-secondary {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--font-main) !important;
   font-size: 0.88rem !important;
   color: var(--muted) !important;
   margin: 0 !important;
@@ -499,7 +499,7 @@ main {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--font-main) !important;
   font-size: 0.9rem !important;
   font-weight: 500 !important;
   color: var(--ink) !important;
@@ -523,7 +523,7 @@ main {
 }
 
 .bento-streak-count {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--font-main) !important;
   font-size: 0.92rem !important;
   font-weight: 800 !important;
   color: var(--ink) !important;
@@ -802,7 +802,7 @@ main {
 .longform-card p {
   margin: 0.25rem 0 0;
   color: var(--muted);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-main);
   font-size: 0.88rem;
   line-height: 1.5;
 }
@@ -1113,7 +1113,7 @@ main {
   border: 1.75px solid var(--line-strong);
   padding: 0.18rem 0.55rem;
   border-radius: 999px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-main);
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--ink);
@@ -1268,7 +1268,7 @@ main {
   gap: 0.12rem;
   flex-shrink: 0;
   text-align: right;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--ink-muted);
   line-height: 1.35;
@@ -1314,7 +1314,7 @@ main {
   border: 1px solid var(--line-strong);
   background: color-mix(in srgb, var(--surface-alt) 60%, transparent);
   color: var(--ink-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1.3;
 }
@@ -1454,7 +1454,7 @@ main {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.73rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -2206,6 +2206,95 @@ main {
   }
 }
 
+.experience-section-outer {
+  position: relative;
+  width: 100%;
+}
+
+.experience-section-outer .experience-section {
+  position: relative;
+  z-index: 1;
+}
+
+.experience-backdrop {
+  position: absolute;
+  top: -3rem;
+  bottom: -3rem;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  overflow: hidden;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.experience-backdrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .experience-backdrop {
+    display: none;
+  }
+}
+
+.experience-backdrop-picker {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.experience-backdrop-picker legend {
+  padding: 0 0.3rem;
+  color: var(--muted);
+}
+
+.experience-backdrop-picker label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.experience-backdrop-picker input {
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.experience-backdrop-picker input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.heading-growth {
+  position: relative;
+  display: inline-block;
+}
+
+.heading-growth canvas {
+  position: absolute;
+  left: -18px;
+  top: -30px;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
 /* ==========================================================================
    About Me Interactive Grid Pattern Background (Full Viewport Bleed)
    ========================================================================== */
@@ -2695,9 +2784,9 @@ html.dark .flappy-milestone-chip {
   min-width: 2.5ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 500;
   color: inherit;
   letter-spacing: -0.01em;
 }
@@ -2727,7 +2816,7 @@ html.dark .flappy-milestone-chip {
   border: 1.2px solid var(--line);
   padding: 0.25rem 0.65rem;
   border-radius: 999px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-main);
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 
@@ -2765,7 +2854,7 @@ html.dark .flappy-milestone-chip {
   gap: 0.45rem;
   padding: 0.38rem 0.85rem;
   border-radius: 10px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-main);
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink);
@@ -2811,7 +2900,7 @@ html.dark .flappy-milestone-chip {
 }
 
 .project-repo-name {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   letter-spacing: -0.01em;
 }
@@ -5572,7 +5661,7 @@ html.dark, :root.dark {
   padding: 0.18rem 0.55rem;
   border: 1.3px dashed var(--line-strong);
   border-radius: 7px;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.01em;
   color: var(--muted);
@@ -6465,7 +6554,7 @@ html[data-vt='zoom']::view-transition-new(root) { animation: vt-fade-in 260ms ea
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--muted);
 }
