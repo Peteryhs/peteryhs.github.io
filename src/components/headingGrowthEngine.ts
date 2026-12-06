@@ -2,8 +2,12 @@ export type GrowthMaterial = 'flowers' | 'current' | 'water' | 'fireflies' | 'xp
 
 export const CELL = 3
 export const PAD_TOP = 36
+export const PAD_TOP_WATER = 72
 export const PAD_BOTTOM = 12
 export const PAD_SIDE = 18
+
+/** The water bucket and its stream need more headroom above the word than the other materials. */
+export const padTop = (material: GrowthMaterial) => (material === 'water' ? PAD_TOP_WATER : PAD_TOP)
 
 export const EMPTY = 0
 export const SOLID = 1
@@ -33,12 +37,35 @@ const MAX_RUNNERS = 12
 const FLY_COUNT = 7
 const FLY_SPEED = 0.35
 
+interface Bucket {
+  /** Top-left cell of the BUCKET_COLS x BUCKET_ROWS footprint the bucket (upright or tipped) lives in. */
+  col0: number
+  row0: number
+}
+
 interface Source {
   idx: number
   placed: boolean
-  at: number
-  replaceAt: number
+  placedAt: number
+  /** Scripted manifold path from the bucket mouth to this source cell (the last entry). */
+  branch: number[]
 }
+
+export type BucketPose = 'tipped' | 'upright' | 'full'
+
+export const bucketPose = (sim: { pouring: boolean; scooped: boolean }): BucketPose =>
+  sim.pouring ? 'tipped' : sim.scooped ? 'full' : 'upright'
+
+export const BUCKET_COLS = 12
+export const BUCKET_ROWS = 10
+/** Column of the tipped sprite's lip; the stream falls from the cell below it. */
+const BUCKET_LIP_COL = 0
+const TRUNK_CELLS = 5
+const SPLIT_CLEARANCE = 6
+const POUR_START = 30
+const REPLACE_DELAY = 60
+const SCOOP_BUCKET_RADIUS = 8
+const SCOOP_TRUNK_RADIUS = 4
 
 interface Orb {
   x: number
@@ -127,10 +154,22 @@ export interface GrowthSim {
   water: Uint8Array
   waterFall: Uint8Array
   sources: Source[]
+  bucket: Bucket | null
+  /** Number of leading manifold cells shared by every branch (the trunk). */
+  trunkLen: number
+  pouring: boolean
+  scooped: boolean
+  /** Manifold cells [drain, front) of each branch hold water; the front moves out from the mouth. */
+  front: number
+  drain: number
+  pourAt: number
+  replaceAt: number
   /** Water floor: rows from floorRow down are solid for water between floorFrom and floorTo. */
   floorRow: number
   floorFrom: number
   floorTo: number
+  /** Bucket footprint and manifold cells: water never flows into them. */
+  bucketBlock: Uint8Array
   // xp
   orbs: Orb[]
   sparks: Spark[]
@@ -281,9 +320,18 @@ export function createSim(
     water: new Uint8Array(cols * rows),
     waterFall: new Uint8Array(cols * rows),
     sources: [],
+    bucket: null,
+    trunkLen: 0,
+    pouring: false,
+    scooped: false,
+    front: 0,
+    drain: 0,
+    pourAt: POUR_START,
+    replaceAt: -1,
     floorRow: rows,
     floorFrom: 0,
     floorTo: -1,
+    bucketBlock: new Uint8Array(cols * rows),
     orbs: [],
     sparks: [],
     collected: 0,
@@ -413,9 +461,7 @@ export function startLap(sim: GrowthSim, runner: number, laps = 1) {
 export function setPointer(sim: GrowthSim, pointer: { col: number; row: number } | null) {
   const was = sim.pointer
   sim.pointer = pointer
-  if (was && !pointer && sim.material === 'water') {
-    for (const source of sim.sources) if (!source.placed && source.at === Number.POSITIVE_INFINITY) source.replaceAt = sim.tick + 60
-  }
+  if (was && !pointer && sim.material === 'water' && sim.scooped) sim.replaceAt = sim.tick + REPLACE_DELAY
   if (was && !pointer && sim.material === 'flowers') {
     for (const stem of sim.stems) {
       if (!stem.flower) continue
@@ -429,8 +475,52 @@ export function setPointer(sim: GrowthSim, pointer: { col: number; row: number }
 
 function placeSource(sim: GrowthSim, source: Source) {
   source.placed = true
+  source.placedAt = sim.tick
   sim.water[source.idx] = 8
   sim.waterFall[source.idx] = 0
+}
+
+/** Lays the bucket and its manifold over the given source columns, or returns false if they do not fit. */
+function layoutWater(sim: GrowthSim, columns: number[]): boolean {
+  const { cols, rows, highest } = sim
+  const left = columns[0]
+  const right = columns[columns.length - 1]
+  const trunkCol = columns.length === 3 ? columns[1] : Math.round((left + right) / 2)
+  let minTop = Infinity
+  for (let c = left; c <= right; c++) if (highest[c] >= 0) minTop = Math.min(minTop, highest[c])
+  const splitRow = minTop - SPLIT_CLEARANCE
+  const trunkStart = splitRow - (TRUNK_CELLS - 1)
+  const row0 = trunkStart - BUCKET_ROWS
+  const col0 = trunkCol - BUCKET_LIP_COL
+  if (row0 < 0 || col0 < 0 || col0 + BUCKET_COLS > cols || row0 + BUCKET_ROWS > rows) return false
+  for (let r = row0; r < row0 + BUCKET_ROWS; r++) {
+    for (let c = col0; c < col0 + BUCKET_COLS; c++) if (sim.state[r * cols + c] === SOLID) return false
+  }
+  const trunk: number[] = []
+  for (let r = trunkStart; r <= splitRow; r++) trunk.push(r * cols + trunkCol)
+  const ordered = columns.slice().sort((a, b) => Math.abs(a - trunkCol) - Math.abs(b - trunkCol))
+  const sources: Source[] = []
+  for (const c of ordered) {
+    const sourceRow = highest[c] - 4
+    const branch = trunk.slice()
+    if (c !== trunkCol) {
+      const step = c > trunkCol ? 1 : -1
+      for (let x = trunkCol + step; x !== c + step; x += step) branch.push(splitRow * cols + x)
+    }
+    for (let r = splitRow + 1; r < sourceRow; r++) branch.push(r * cols + c)
+    branch.push(sourceRow * cols + c)
+    sources.push({ idx: sourceRow * cols + c, placed: false, placedAt: -1, branch })
+  }
+  sim.sources = sources
+  sim.bucket = { col0, row0 }
+  sim.trunkLen = trunk.length
+  for (let r = row0; r < row0 + BUCKET_ROWS; r++) {
+    for (let c = col0; c < col0 + BUCKET_COLS; c++) sim.bucketBlock[r * cols + c] = 1
+  }
+  for (const source of sources) {
+    for (let i = 0; i < source.branch.length - 1; i++) sim.bucketBlock[source.branch[i]] = 1
+  }
+  return true
 }
 
 function initWater(sim: GrowthSim) {
@@ -456,24 +546,29 @@ function initWater(sim: GrowthSim) {
   sim.floorFrom = first - 4
   sim.floorTo = last + 4
 
-  const columns = exposedColumns(sim).filter((c) => highest[c] >= 4 && highest[c] - 3 < sim.floorRow)
-  const picked: number[] = columns.length ? [columns[0]] : []
-  while (picked.length < 3 && columns.length > picked.length) {
-    let bestColumn = -1
+  const pool = exposedColumns(sim).filter((c) => highest[c] >= 8 && highest[c] - 4 < sim.floorRow)
+  const picked: number[] = []
+  while (picked.length < 3 && pool.length) {
+    let bestIndex = -1
     let bestDistance = -1
-    for (const c of columns) {
-      if (picked.includes(c)) continue
-      const distance = Math.min(...picked.map((p) => Math.abs(p - c)))
+    pool.forEach((c, i) => {
+      const distance = picked.length ? Math.min(...picked.map((p) => Math.abs(p - c))) : 1
       if (distance > bestDistance) {
         bestDistance = distance
-        bestColumn = c
+        bestIndex = i
       }
-    }
-    picked.push(bestColumn)
+    })
+    picked.push(pool.splice(bestIndex, 1)[0])
   }
-  picked.forEach((c, i) => {
-    sim.sources.push({ idx: (highest[c] - 3) * cols + c, placed: false, at: i * 45, replaceAt: -1 })
-  })
+  let columns = picked.sort((a, b) => a - b)
+  while (columns.length && !layoutWater(sim, columns)) {
+    if (columns.length === 1) {
+      columns = []
+      break
+    }
+    // Drop the outermost source under the tallest letter: it is the one pushing the stream up.
+    columns = highest[columns[0]] <= highest[columns[columns.length - 1]] ? columns.slice(1) : columns.slice(0, -1)
+  }
 }
 
 /** One Minecraft-style flow step: fall first, then spread sideways one level lower, and dry up when unfed. */
@@ -484,7 +579,13 @@ function flowWater(sim: GrowthSim): boolean {
   const isSource = new Set<number>()
   for (const source of sim.sources) if (source.placed) isSource.add(source.idx)
   const open = (r: number, c: number) =>
-    r >= 0 && r < rows && c >= 0 && c < cols && state[r * cols + c] !== SOLID && !(r >= sim.floorRow && c >= sim.floorFrom && c <= sim.floorTo)
+    r >= 0 &&
+    r < rows &&
+    c >= 0 &&
+    c < cols &&
+    state[r * cols + c] !== SOLID &&
+    !sim.bucketBlock[r * cols + c] &&
+    !(r >= sim.floorRow && c >= sim.floorFrom && c <= sim.floorTo)
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -541,24 +642,53 @@ function flowWater(sim: GrowthSim): boolean {
 }
 
 function stepWater(sim: GrowthSim): boolean {
-  const { pointer, cols } = sim
-  for (const source of sim.sources) {
-    if (!source.placed && source.replaceAt < 0 && sim.tick >= source.at && !pointer) placeSource(sim, source)
-    if (pointer && source.placed) {
-      const dr = Math.floor(source.idx / cols) - pointer.row
-      const dc = (source.idx % cols) - pointer.col
-      if (dr * dr + dc * dc <= WATER_HOVER_RADIUS * WATER_HOVER_RADIUS) {
-        source.placed = false
-        source.replaceAt = -1
-        source.at = Number.POSITIVE_INFINITY
-      }
+  const { pointer, cols, bucket } = sim
+  if (!bucket) return false
+
+  if (pointer && !sim.scooped) {
+    const bucketCol = bucket.col0 + BUCKET_COLS / 2
+    const bucketRow = bucket.row0 + BUCKET_ROWS / 2
+    let hit = Math.hypot(pointer.col - bucketCol, pointer.row - bucketRow) <= SCOOP_BUCKET_RADIUS
+    const trunk = sim.sources[0]?.branch ?? []
+    for (let i = 0; i < sim.trunkLen && !hit; i++) {
+      const dr = Math.floor(trunk[i] / cols) - pointer.row
+      const dc = (trunk[i] % cols) - pointer.col
+      if (dr * dr + dc * dc <= SCOOP_TRUNK_RADIUS * SCOOP_TRUNK_RADIUS) hit = true
     }
-    if (!pointer && source.at === Number.POSITIVE_INFINITY && source.replaceAt >= 0 && sim.tick >= source.replaceAt) {
-      source.at = 0
-      source.replaceAt = -1
+    if (hit) {
+      sim.pouring = false
+      sim.scooped = true
+      sim.drain = 0
+      sim.replaceAt = -1
     }
   }
-  if (sim.tick % FLOW_EVERY === 0) flowWater(sim)
+
+  const maxLen = Math.max(0, ...sim.sources.map((source) => source.branch.length))
+  if (!sim.pouring && !sim.scooped && !pointer && sim.tick >= sim.pourAt) {
+    sim.pouring = true
+    sim.front = 0
+    sim.drain = 0
+  }
+  if (sim.scooped && !pointer && sim.replaceAt >= 0 && sim.tick >= sim.replaceAt && sim.drain >= maxLen) {
+    sim.scooped = false
+    sim.pouring = true
+    sim.front = 0
+    sim.drain = 0
+    sim.replaceAt = -1
+  }
+
+  if (sim.tick % FLOW_EVERY === 0) {
+    if (sim.pouring) {
+      sim.front = Math.min(maxLen + 1, sim.front + 1)
+      sim.sources.forEach((source, i) => {
+        if (!source.placed && sim.front >= source.branch.length && (i === 0 || sim.sources[0].placed)) placeSource(sim, source)
+      })
+    } else if (sim.scooped) {
+      sim.drain = Math.min(maxLen + 1, sim.drain + 1)
+      for (const source of sim.sources) if (source.placed && sim.drain >= source.branch.length - 1) source.placed = false
+    }
+    flowWater(sim)
+  }
   return true
 }
 
@@ -1026,7 +1156,63 @@ const ORB_A = hex('#9be83a')
 const ORB_B = hex('#eaff4f')
 const SPARK = hex('#f2d84b')
 
-function paintWater(sim: GrowthSim, out: Uint32Array) {
+const UPRIGHT_SPRITE = ['..HHHH..', '.H....H.', 'H......H', 'ORRRRRRO', 'ODDDDDDO', 'ODDDDDDO', 'OBBBBSSO', '.OBBBSO.', '.OBBBSO.', '.OOOOOO.']
+const UPRIGHT_FULL_ROWS = [4, 5]
+const UPRIGHT_FULL_MOUTH = 'OWWWWWWO'
+
+/** The bucket leaning over, a stream running off its left lip. */
+const TIPPED_SPRITE = [
+  '...HHHHH....',
+  '..H.....H...',
+  '..H......H..',
+  'WORRRRRRRRO.',
+  'WOWWWWWWWWO.',
+  'WOOBBBBBSSO.',
+  'W.OBBBBBSSO.',
+  'W..OBBBBSO..',
+  'W...OBBBSO..',
+  'W....OOOOO..',
+]
+
+/** Minecraft iron bucket: dark outline, light rim, grey body with a shade column, darker mouth. */
+function bucketColors(dark: boolean): Record<string, number> {
+  const outline = dark ? [112, 112, 112] : [55, 55, 55]
+  return {
+    O: pack(outline[0], outline[1], outline[2], 1),
+    H: pack(outline[0], outline[1], outline[2], 1),
+    R: pack(216, 216, 216, 1),
+    B: pack(168, 168, 168, 1),
+    S: dark ? pack(118, 118, 118, 1) : pack(128, 128, 128, 1),
+    D: dark ? pack(72, 72, 72, 1) : pack(96, 96, 96, 1),
+    W: pack(WATER[0], WATER[1], WATER[2], 0.95),
+  }
+}
+
+function paintBucket(sim: GrowthSim, out: Uint32Array, theme: GrowthTheme) {
+  const bucket = sim.bucket
+  if (!bucket) return
+  const colors = bucketColors(theme.dark)
+  const put = (col: number, row: number, glyph: string) => {
+    if (glyph === '.') return
+    if (col < 0 || row < 0 || col >= sim.cols || row >= sim.rows) return
+    out[row * sim.cols + col] = colors[glyph]
+  }
+  const pose = bucketPose(sim)
+  if (pose === 'tipped') {
+    TIPPED_SPRITE.forEach((line, y) => {
+      for (let x = 0; x < BUCKET_COLS; x++) put(bucket.col0 + x, bucket.row0 + y, line[x])
+    })
+  } else {
+    const shift = Math.floor((BUCKET_COLS - UPRIGHT_SPRITE[0].length) / 2)
+    const top = BUCKET_ROWS - UPRIGHT_SPRITE.length
+    UPRIGHT_SPRITE.forEach((line, y) => {
+      const row = pose === 'full' && UPRIGHT_FULL_ROWS.includes(y) ? UPRIGHT_FULL_MOUTH : line
+      for (let x = 0; x < row.length; x++) put(bucket.col0 + shift + x, bucket.row0 + top + y, row[x])
+    })
+  }
+}
+
+function paintWater(sim: GrowthSim, out: Uint32Array, theme: GrowthTheme) {
   const step = Math.floor(sim.tick / 4)
   for (let i = 0; i < sim.water.length; i++) {
     const level = sim.water[i]
@@ -1035,6 +1221,15 @@ function paintWater(sim: GrowthSim, out: Uint32Array) {
     if (!sim.still) alpha += (Math.imul(i + 1, 2654435761) ^ Math.imul(step + 1, 40503)) & 1 ? 0.06 : -0.06
     out[i] = pack(WATER[0], WATER[1], WATER[2], Math.min(1, Math.max(0.05, alpha)))
   }
+  sim.sources.forEach((source) => {
+    for (let i = sim.drain; i < Math.min(sim.front, source.branch.length - 1); i++) {
+      const cell = source.branch[i]
+      let alpha = 0.8
+      if (!sim.still) alpha += (Math.imul(cell + 1, 2654435761) ^ Math.imul(step + 1, 40503)) & 1 ? 0.06 : -0.06
+      out[cell] = pack(WATER[0], WATER[1], WATER[2], Math.min(1, alpha))
+    }
+  })
+  paintBucket(sim, out, theme)
 }
 
 function paintOrbs(sim: GrowthSim, out: Uint32Array) {
@@ -1063,7 +1258,7 @@ function paintOrbs(sim: GrowthSim, out: Uint32Array) {
 /** Writes one RGBA pixel per cell (little-endian packed) for `putImageData`. */
 export function paintSim(sim: GrowthSim, out: Uint32Array, theme: GrowthTheme) {
   out.fill(0)
-  if (sim.material === 'water') paintWater(sim, out)
+  if (sim.material === 'water') paintWater(sim, out, theme)
   else if (sim.material === 'xp') paintOrbs(sim, out)
   else if (sim.material === 'flowers') paintFlowers(sim, out, theme)
   else if (sim.material === 'current') paintCurrent(sim, out, theme)

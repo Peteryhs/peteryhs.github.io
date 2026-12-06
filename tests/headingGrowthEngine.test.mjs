@@ -5,6 +5,9 @@ import {
   FLOWER,
   SOLID,
   STEM,
+  BUCKET_COLS,
+  BUCKET_ROWS,
+  bucketPose,
   createSim,
   isAsleep,
   setPointer,
@@ -135,43 +138,114 @@ test('fireflies keep to open cells at a gentle speed and perch on letter tops wh
   }
 })
 
-test('water falls off the letters, never enters them, and dries when its source is picked up', () => {
-  const sim = make('water', 5)
+const WATER_ROWS = 64
+const WATER_SHIFT = 24
+
+/** The letters shifted down so the bucket and its stream have room above the word. */
+function waterLetters() {
+  const solid = new Uint8Array(COLS * WATER_ROWS)
+  const base = letters()
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) solid[(r + WATER_SHIFT) * COLS + c] = base[r * COLS + c]
+  return solid
+}
+
+const makeWater = (seed = 5) => createSim('water', COLS, WATER_ROWS, waterLetters(), 38, 54, seed)
+
+const neighbours = (a, b) => Math.abs(a - b) === COLS || (Math.abs(a - b) === 1 && Math.floor(a / COLS) === Math.floor(b / COLS))
+
+test('one bucket sits in bounds above the word and overlaps no letter cell', () => {
+  const sim = makeWater()
+  assert.ok(sim.bucket)
   assert.equal(sim.sources.length, 3)
-  const sourceCols = sim.sources.map((source) => source.idx % COLS)
-  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.abs(sourceCols[i] - sourceCols[j]) >= 12)
-  assert.equal(sim.floorRow, 27)
+  const { col0, row0 } = sim.bucket
+  assert.ok(col0 >= 0 && col0 + BUCKET_COLS <= COLS && row0 >= 0 && row0 + BUCKET_ROWS <= WATER_ROWS)
+  for (let r = row0; r < row0 + BUCKET_ROWS; r++) {
+    for (let c = col0; c < col0 + BUCKET_COLS; c++) assert.notEqual(sim.state[r * COLS + c], SOLID)
+  }
+})
+
+test('the manifold is one contiguous path from the bucket mouth to every source, clear of the letters', () => {
+  const sim = makeWater()
+  const { col0, row0 } = sim.bucket
+  const mouth = (row0 + BUCKET_ROWS) * COLS + col0
+  for (const source of sim.sources) {
+    assert.equal(source.branch[0], mouth)
+    assert.equal(source.branch[source.branch.length - 1], source.idx)
+    for (let i = 0; i < source.branch.length; i++) {
+      assert.notEqual(sim.state[source.branch[i]], SOLID)
+      if (i > 0) assert.ok(neighbours(source.branch[i - 1], source.branch[i]), 'cells touch edge to edge')
+    }
+    for (let i = 0; i < sim.trunkLen; i++) assert.equal(source.branch[i], sim.sources[0].branch[i])
+  }
+  const cols = sim.sources.map((source) => source.idx % COLS).sort((x, y) => x - y)
+  assert.ok(cols[1] - cols[0] >= 12 && cols[2] - cols[1] >= 12)
+})
+
+test('the middle source places first, the outer ones a beat later', () => {
+  const sim = makeWater()
+  for (let i = 0; i < 400 && !sim.sources.every((source) => source.placed); i++) stepSim(sim)
+  assert.ok(sim.sources.every((source) => source.placed))
+  const [middle, ...rest] = sim.sources
+  const centre = sim.sources.map((source) => source.idx % COLS).sort((x, y) => x - y)[1]
+  assert.equal(middle.idx % COLS, centre)
+  for (const source of rest) assert.ok(source.placedAt >= middle.placedAt)
+  assert.equal(bucketPose(sim), 'tipped')
+})
+
+test('water falls off the letters, pools under them and drips off the ends', () => {
+  const sim = makeWater()
+  assert.equal(sim.floorRow, 51)
   settleSim(sim)
-  assert.ok(sim.sources.every((s) => s.placed))
   let below = 0
   for (let i = 0; i < sim.water.length; i++) {
     if (!sim.water[i]) continue
     assert.notEqual(sim.state[i], SOLID)
+    assert.equal(sim.bucketBlock[i], 0, 'water never enters the bucket or the manifold')
     assert.ok(sim.water[i] >= 1 && sim.water[i] <= 8)
-    if (Math.floor(i / COLS) > 26) below++
+    if (Math.floor(i / COLS) >= sim.floorRow) below++
   }
-  assert.ok(below > 0, 'water drips off the ends below the letters')
-  let pool = 0
-  for (let r = sim.floorRow; r < ROWS; r++) {
+  assert.ok(below > 0, 'water drips off the ends below the floor row')
+  for (let r = sim.floorRow; r < WATER_ROWS; r++) {
     for (let c = sim.floorFrom; c <= sim.floorTo; c++) assert.equal(sim.water[r * COLS + c], 0, 'no water at or below the floor within the text span')
   }
+  let pool = 0
   for (let c = 0; c < COLS; c++) if (sim.water[(sim.floorRow - 1) * COLS + c]) pool++
   assert.ok(pool > 0, 'water pools on the row above the floor')
-  const first = sim.sources[0]
-  setPointer(sim, { col: first.idx % COLS, row: Math.floor(first.idx / COLS) })
-  for (let i = 0; i < 150; i++) stepSim(sim)
-  assert.equal(first.placed, false)
-  assert.equal(sim.water[first.idx], 0)
+})
+
+test('scooping the bucket drains the manifold, dries every source, and it pours again when put back', () => {
+  const sim = makeWater()
+  settleSim(sim)
+  assert.equal(bucketPose(sim), 'tipped')
+  const { col0, row0 } = sim.bucket
+  setPointer(sim, { col: col0 + 5, row: row0 + 5 })
+  stepSim(sim)
+  assert.equal(bucketPose(sim), 'full')
+  for (let i = 0; i < 400; i++) stepSim(sim)
+  assert.ok(sim.sources.every((source) => !source.placed))
+  assert.ok(sim.drain >= Math.max(...sim.sources.map((source) => source.branch.length)))
+  for (const source of sim.sources) assert.equal(sim.water[source.idx], 0)
   setPointer(sim, null)
-  for (let i = 0; i < 90; i++) stepSim(sim)
-  assert.equal(first.placed, true)
+  for (let i = 0; i < 400; i++) stepSim(sim)
+  assert.equal(bucketPose(sim), 'tipped')
+  assert.ok(sim.sources.every((source) => source.placed))
+})
+
+test('a pointer over a source no longer dries it, only the bucket scoops', () => {
+  const sim = makeWater()
+  settleSim(sim)
+  const source = sim.sources[0]
+  setPointer(sim, { col: (source.idx % COLS) + 2, row: Math.floor(source.idx / COLS) + 8 })
+  for (let i = 0; i < 60; i++) stepSim(sim)
+  assert.equal(bucketPose(sim), 'tipped')
+  assert.ok(sim.sources.every((s) => s.placed))
 })
 
 test('water only spreads one level lower and leaves the grid at the bottom', () => {
-  const sim = make('water', 5)
+  const sim = makeWater()
   settleSim(sim)
-  for (let c = 0; c < COLS; c++) assert.equal(sim.water[(ROWS - 1) * COLS + c], 0)
-  for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) assert.equal(sim.water[(WATER_ROWS - 1) * COLS + c], 0)
+  for (let r = 0; r < WATER_ROWS; r++) {
     for (let c = 0; c < COLS - 1; c++) {
       const a = sim.water[r * COLS + c]
       const b = sim.water[r * COLS + c + 1]
@@ -220,8 +294,8 @@ test('xp orbs chase a nearby pointer without entering the letters', () => {
 
 test('the simulation is deterministic for a seed', () => {
   for (const material of ['flowers', 'current', 'water', 'fireflies', 'xp']) {
-    const a = make(material, 4)
-    const b = make(material, 4)
+    const a = material === 'water' ? makeWater(4) : make(material, 4)
+    const b = material === 'water' ? makeWater(4) : make(material, 4)
     for (let i = 0; i < 400; i++) {
       stepSim(a)
       stepSim(b)

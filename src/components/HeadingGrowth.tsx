@@ -7,7 +7,7 @@ import {
   paintSim,
   PAD_BOTTOM,
   PAD_SIDE,
-  PAD_TOP,
+  padTop,
   setPointer,
   settleSim,
   startLap,
@@ -118,14 +118,15 @@ export function HeadingGrowth({
       probe.remove()
 
       const style = getComputedStyle(text)
+      const top = padTop(material)
       const cols = Math.ceil((rootRect.width + PAD_SIDE * 2) / CELL)
-      const rows = Math.ceil((rootRect.height + PAD_TOP + PAD_BOTTOM) / CELL)
+      const rows = Math.ceil((rootRect.height + top + PAD_BOTTOM) / CELL)
       const solid = buildGlyphMask({
         text: text.textContent ?? '',
         font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
         letterSpacing: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing,
         x: PAD_SIDE + (text.getBoundingClientRect().left - rootRect.left),
-        baseline: PAD_TOP + baseline,
+        baseline: top + baseline,
         cols,
         rows,
       })
@@ -135,12 +136,13 @@ export function HeadingGrowth({
         cols,
         rows,
         solid,
-        Math.floor(PAD_TOP / CELL),
-        Math.floor((PAD_TOP + rootRect.height) / CELL),
+        Math.floor(top / CELL),
+        Math.floor((top + rootRect.height) / CELL),
         SEEDS[material],
       )
       canvas.width = cols
       canvas.height = rows
+      canvas.style.top = `${-top}px`
       canvas.style.width = `${cols * CELL}px`
       canvas.style.height = `${rows * CELL}px`
       image = new ImageData(cols, rows)
@@ -212,12 +214,36 @@ export function HeadingGrowth({
       schedule()
     }
     document.addEventListener('visibilitychange', onVisibility)
-    if (!reduced) {
-      if (finePointer) {
-        heading?.addEventListener('pointermove', onPointerMove)
-        heading?.addEventListener('pointerleave', onPointerLeave)
+    // The water bucket floats above the heading box, so its hover region is the whole canvas.
+    const wholeCanvas = material === 'water'
+    let inside = false
+    const overCanvas = (event: PointerEvent) => {
+      const box = canvas.getBoundingClientRect()
+      return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
+    }
+    const onWindowMove = (event: PointerEvent) => {
+      if (overCanvas(event)) {
+        inside = true
+        onPointerMove(event)
+      } else if (inside) {
+        inside = false
+        onPointerLeave()
       }
-      heading?.addEventListener('pointerdown', onPointerDown)
+    }
+    const onWindowDown = (event: PointerEvent) => {
+      if (overCanvas(event)) onPointerDown(event)
+    }
+    if (!reduced) {
+      if (wholeCanvas) {
+        if (finePointer) window.addEventListener('pointermove', onWindowMove, { passive: true })
+        window.addEventListener('pointerdown', onWindowDown, { passive: true })
+      } else {
+        if (finePointer) {
+          heading?.addEventListener('pointermove', onPointerMove)
+          heading?.addEventListener('pointerleave', onPointerLeave)
+        }
+        heading?.addEventListener('pointerdown', onPointerDown)
+      }
     }
 
     const unwatchTheme = watchTheme(() => {
@@ -235,6 +261,8 @@ export function HeadingGrowth({
       heading?.removeEventListener('pointermove', onPointerMove)
       heading?.removeEventListener('pointerleave', onPointerLeave)
       heading?.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointermove', onWindowMove)
+      window.removeEventListener('pointerdown', onWindowDown)
       document.removeEventListener('visibilitychange', onVisibility)
       window.clearTimeout(touchTimer)
       unwatchTheme()
