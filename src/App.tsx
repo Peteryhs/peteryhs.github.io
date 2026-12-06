@@ -32,7 +32,7 @@ import { ExperienceSection, ExperienceTimeline } from './components/ExperienceSe
 import { HeadingGrowth } from './components/HeadingGrowth'
 import { BottomBounceEffect } from './components/BottomBounceEffect'
 import { CommandPalette, CommandPaletteTrigger } from './components/CommandPalette'
-import { CaseStudyPage, CaseBack } from './components/CaseStudyPage'
+import { preloadCaseStudy, useCaseStudy } from './hooks/caseStudyModule'
 import { useRoute } from './hooks/useRoute'
 import { topicById, type Topic, type TopicId } from './content/site'
 import type { BlockId } from './components/hero/blocks'
@@ -279,6 +279,8 @@ function LongFormSection({ topicId }: { topicId: 'about' | 'projects' | 'passion
 
 export default function App() {
   const route = useRoute()
+  const caseModule = useCaseStudy(route.name === 'project')
+  useEffect(() => preloadCaseStudy(), [])
   const [activeId, setActiveId] = useState<TopicId | null>(null)
 
   // Click anywhere outside expanded cards to animate them out
@@ -340,7 +342,7 @@ export default function App() {
   return (
     <>
       <nav className="site-controls" aria-label="Site controls">
-        {route.name === 'project' && <CaseBack />}
+        {route.name === 'project' && caseModule && <caseModule.CaseBack />}
         <CommandPaletteTrigger />
         <AnimatedThemeToggler />
       </nav>
@@ -348,9 +350,9 @@ export default function App() {
       <MagneticCursor />
 
       <BottomBounceEffect>
-        {route.name === 'project' && (
+        {route.name === 'project' && caseModule && (
           <main className="case-main">
-            <CaseStudyPage key={route.slug} slug={route.slug} />
+            <caseModule.CaseStudyPage key={route.slug} slug={route.slug} />
           </main>
         )}
         {/* The home page stays mounted (just hidden) behind a case study, so

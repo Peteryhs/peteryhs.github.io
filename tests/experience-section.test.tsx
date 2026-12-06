@@ -162,11 +162,17 @@ describe('Experience section', () => {
   it('shows the upcoming invitation', () => {
     render(<ExperienceSection />)
 
-    expect(screen.getByRole('link', { name: 'Get in touch' })).toHaveAttribute(
-      'href',
-      'mailto:contact@mail.peteryhs.com',
-    )
+    const link = screen.getByRole('link', { name: 'Get in touch' })
+    expect(link).toHaveAttribute('href', '#contact')
+    fireEvent.click(link)
+    expect(window.location.hash).toBe('')
     expect(screen.getByRole('heading', { name: /Seeking Co-op/ })).toBeInTheDocument()
+  })
+
+  it('shows no résumé link until a résumé is set', () => {
+    render(<ExperienceSection />)
+
+    expect(screen.queryByRole('link', { name: /résumé/i })).toBeNull()
   })
 })
 

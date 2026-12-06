@@ -1,6 +1,8 @@
 import { type MouseEvent, useState } from 'react'
 import { BlurFade } from './BlurFade'
+import { resumeUrl } from '../content/site'
 import { CopyChip } from './CopyChip'
+import { HeadingGrowth } from './HeadingGrowth'
 import { LocalClock } from './LocalClock'
 
 interface BentoCardProps {
@@ -261,6 +263,48 @@ export function EmailContactCard({ standalone = false }: { standalone?: boolean 
   )
 }
 
+function DefaultResumeAvatar() {
+  return (
+    <svg
+      className="contact-avatar-fallback"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </svg>
+  )
+}
+
+export function ResumeContactCard({ url }: { url: string }) {
+  const label = 'Peter Shao – résumé (PDF)'
+  return (
+    <BentoCardWrapper id="contact-resume" className="contact-card resume-contact-card">
+      <div className="contact-card-inner">
+        <div className="contact-brand-wrap">
+          <h3 className="contact-brand-title">Résumé</h3>
+        </div>
+        <div className="contact-card-divider" aria-hidden="true" />
+        <div className="contact-accounts-row">
+          <a href={url} target="_blank" rel="noopener" className="contact-account-link" aria-label={label}>
+            <div className="contact-account-avatar">
+              <DefaultResumeAvatar />
+            </div>
+            <span className="contact-account-name">{label}</span>
+            <span className="contact-account-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </BentoCardWrapper>
+  )
+}
+
 export function ContactExpandedView() {
   const handleScrollToContact = () => {
     const el = document.getElementById('contact-github') || document.getElementById('contact')
@@ -291,8 +335,8 @@ export function ContactSection() {
     <section className="longform-section contact-section" id="contact" aria-labelledby="contact-heading">
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <div className="contact-heading-row">
-          <h2 id="contact-heading" className="longform-heading">
-            Contact
+          <h2 id="contact-heading" className="longform-heading" tabIndex={-1}>
+            <HeadingGrowth material="xp">Contact</HeadingGrowth>
           </h2>
           <LocalClock />
         </div>
@@ -308,6 +352,11 @@ export function ContactSection() {
         <BlurFade delay={0.24} duration={0.45} yOffset={10}>
           <EmailContactCard />
         </BlurFade>
+        {resumeUrl && (
+          <BlurFade delay={0.3} duration={0.45} yOffset={10}>
+            <ResumeContactCard url={resumeUrl} />
+          </BlurFade>
+        )}
       </div>
     </section>
   )

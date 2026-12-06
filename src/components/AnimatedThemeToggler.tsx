@@ -2,6 +2,17 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
 
+const THEME_KEY = 'peter_theme_preference'
+const THEME_COLORS = { light: '#f4f0e7', dark: '#181613' }
+
+/** An explicit choice wins over the OS-scheme theme-color metas in index.html. */
+function applyThemeColor(isDark: boolean) {
+  if (!localStorage.getItem(THEME_KEY)) return
+  document
+    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    .forEach((meta) => meta.setAttribute('content', isDark ? THEME_COLORS.dark : THEME_COLORS.light))
+}
+
 export function AnimatedThemeToggler({ className = '' }: { className?: string }) {
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
@@ -23,6 +34,7 @@ export function AnimatedThemeToggler({ className = '' }: { className?: string })
       root.classList.remove('dark')
       root.classList.add('light')
     }
+    applyThemeColor(isDark)
   }, [isDark])
 
   const toggleTheme = useCallback(async () => {

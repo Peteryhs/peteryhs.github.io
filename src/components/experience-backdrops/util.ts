@@ -1,5 +1,3 @@
-import type { BackdropAnchor, BackdropFrame, RGB } from './types'
-
 export function mulberry32(seed: number): () => number {
   let a = seed | 0
   return () => {
@@ -10,37 +8,13 @@ export function mulberry32(seed: number): () => number {
   }
 }
 
-export const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
+export const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 export const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
 export const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3)
-
-/** Exponential smoothing toward `target`; `tau` is the time constant in seconds. */
-export function approach(current: number, target: number, dt: number, tau: number): number {
-  if (tau <= 0) return target
-  return target + (current - target) * Math.exp(-dt / tau)
-}
-
-/** Same wording as the intro timeline badge: "2 mo", "1y 9m". */
-export function formatTenure(months: number | null): string {
-  if (months === null) return 'open'
-  if (months < 1) return 'new'
-  const years = Math.floor(months / 12)
-  return years > 0 ? `${years}y ${months % 12}m` : `${months} mo`
-}
-
-export function findAnchor(anchors: BackdropAnchor[], id: string): BackdropAnchor | undefined {
-  for (const anchor of anchors) if (anchor.id === id) return anchor
-  return undefined
-}
-
-export function anyPointed(frame: BackdropFrame): boolean {
-  for (const anchor of frame.anchors) if (anchor.pointed) return true
-  return false
-}
 
 /** 2D value noise in 0..1 with smoothstep interpolation. */
 export function createNoise(seed: number): (x: number, y: number) => number {

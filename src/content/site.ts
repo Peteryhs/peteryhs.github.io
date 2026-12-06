@@ -217,3 +217,6 @@ export const topics: Topic[] = [
 export const topicById = Object.fromEntries(
   topics.map((topic) => [topic.id, topic]),
 ) as Record<TopicId, Topic>
+
+/** Put the PDF at public/resume.pdf and set this to '/resume.pdf' to show résumé links. */
+export const resumeUrl: string | null = null

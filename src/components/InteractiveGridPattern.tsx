@@ -14,7 +14,7 @@ import {
   getDefaultWeather,
   getTapestryPalette,
   MORPH_DURATION_MS,
-  PIXEL_GRID_MAJOR,
+  PIXEL_TAPESTRY_CELL,
   renderFlappyInLane,
   renderMorphOverlay,
   renderWeatherTapestry,
@@ -619,7 +619,7 @@ export function InteractiveGridPattern({
     runtimeRef.current.mouseActive = true
   }, [])
 
-  const gridStep = PIXEL_GRID_MAJOR
+  const gridStep = PIXEL_TAPESTRY_CELL
 
   return (
     <motion.div

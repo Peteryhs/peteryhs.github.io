@@ -1,4 +1,4 @@
-export type GrowthMaterial = 'flowers' | 'current' | 'sand' | 'fireflies'
+export type GrowthMaterial = 'flowers' | 'current' | 'water' | 'fireflies' | 'xp'
 
 export const CELL = 3
 export const PAD_TOP = 36
@@ -7,14 +7,20 @@ export const PAD_SIDE = 18
 
 export const EMPTY = 0
 export const SOLID = 1
-export const GRAIN = 2
 export const STEM = 3
 export const FLOWER = 4
 
-const SAND_LIMIT = 90
-const SAND_PER_TICK = 1
+const FLOW_EVERY = 3
+const WATER_HOVER_RADIUS = 10
+const ORB_COUNT = 9
+const ORB_GRAVITY = 0.06
+const ORB_MAX_FALL = 0.9
+const ORB_RESTITUTION = 0.35
+const ORB_MAX_CHASE = 1.4
+const CHASE_RADIUS = 14
+const COLLECT_RADIUS = 1.5
+const SPARK_TICKS = 8
 const SLEEP_AFTER = 40
-const HOVER_RADIUS = 8
 const FLOWER_HOVER_RADIUS = 10
 const FLY_HOVER_RADIUS = 9
 const STEM_SITES = 22
@@ -26,6 +32,35 @@ const MIN_LOOP = 20
 const MAX_RUNNERS = 12
 const FLY_COUNT = 7
 const FLY_SPEED = 0.35
+
+interface Source {
+  idx: number
+  placed: boolean
+  at: number
+  replaceAt: number
+}
+
+interface Orb {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  mode: 'fall' | 'rest' | 'chase'
+  bounced: boolean
+  startAt: number
+  period: number
+  phase: number
+  restY: number
+  gone: boolean
+}
+
+interface Spark {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  ttl: number
+}
 
 interface Stem {
   cells: number[]
@@ -77,14 +112,10 @@ export interface GrowthSim {
   cols: number
   rows: number
   state: Uint8Array
-  /** Per-cell colour pick: sand lightness step, stem green, flower colour. */
+  /** Per-cell colour pick: stem green or flower colour. */
   tone: Uint8Array
-  /** Direction of a knocked-loose grain: -1, 0 or 1. */
-  loose: Int8Array
   highest: Int16Array
   lowest: Int16Array
-  baseline: number
-  floorRow: number
   textTop: number
   textBottom: number
   rng: () => number
@@ -92,10 +123,20 @@ export interface GrowthSim {
   idle: number
   pointer: { col: number; row: number } | null
   still: boolean
-  // sand
-  spawned: number
-  pour: number[]
-  floorOpen: boolean
+  // water
+  water: Uint8Array
+  waterFall: Uint8Array
+  sources: Source[]
+  /** Water floor: rows from floorRow down are solid for water between floorFrom and floorTo. */
+  floorRow: number
+  floorFrom: number
+  floorTo: number
+  // xp
+  orbs: Orb[]
+  sparks: Spark[]
+  collected: number
+  doneAt: number
+  onComplete?: () => void
   // flowers
   stems: Stem[]
   petals: Petal[]
@@ -221,17 +262,6 @@ export function createSim(
       lowest[c] = r
     }
   }
-  const tally = new Map<number, number>()
-  for (let c = 0; c < cols; c++) if (lowest[c] >= 0) tally.set(lowest[c], (tally.get(lowest[c]) ?? 0) + 1)
-  let baseline = Math.floor(textBottom)
-  let best = 0
-  for (const [row, n] of tally) {
-    if (n > best || (n === best && row > baseline)) {
-      best = n
-      baseline = row
-    }
-  }
-
   const rng = mulberry32(seed)
   const sim: GrowthSim = {
     material,
@@ -239,11 +269,8 @@ export function createSim(
     rows,
     state,
     tone: new Uint8Array(cols * rows),
-    loose: new Int8Array(cols * rows),
     highest,
     lowest,
-    baseline,
-    floorRow: Math.min(rows - 1, baseline + 1),
     textTop,
     textBottom,
     rng,
@@ -251,9 +278,16 @@ export function createSim(
     idle: 0,
     pointer: null,
     still: false,
-    spawned: 0,
-    pour: [],
-    floorOpen: false,
+    water: new Uint8Array(cols * rows),
+    waterFall: new Uint8Array(cols * rows),
+    sources: [],
+    floorRow: rows,
+    floorFrom: 0,
+    floorTo: -1,
+    orbs: [],
+    sparks: [],
+    collected: 0,
+    doneAt: -1,
     stems: [],
     petals: [],
     loops: [],
@@ -261,35 +295,12 @@ export function createSim(
     flies: [],
   }
 
-  if (material === 'sand') initSand(sim, solid)
+  if (material === 'water') initWater(sim)
+  if (material === 'xp') dropOrbs(sim)
   if (material === 'flowers') initFlowers(sim)
   if (material === 'current') initCurrent(sim)
   if (material === 'fireflies') initFlies(sim)
   return sim
-}
-
-function initSand(sim: GrowthSim, solid: Uint8Array) {
-  const { cols, rows, highest, rng } = sim
-  let first = cols
-  let last = -1
-  for (let c = 0; c < cols; c++) {
-    if (highest[c] < 0) continue
-    if (c < first) first = c
-    last = c
-  }
-  const count = (c: number) => {
-    let n = 0
-    for (let r = 0; r < rows; r++) if (solid[r * cols + c]) n++
-    return n
-  }
-  const inner: { c: number; n: number; k: number }[] = []
-  for (let c = first + 2; c <= last - 2; c++) inner.push({ c, n: count(c), k: rng() })
-  inner.sort((a, b) => a.n - b.n || a.k - b.k)
-  for (const candidate of inner) {
-    if (sim.pour.every((p) => Math.abs(p - candidate.c) >= 8)) sim.pour.push(candidate.c)
-    if (sim.pour.length === 2) break
-  }
-  if (sim.pour.length === 0) sim.pour.push(Math.floor(cols / 2))
 }
 
 /** Columns whose highest letter cell leaves an empty cell above it, in seeded order. */
@@ -402,7 +413,9 @@ export function startLap(sim: GrowthSim, runner: number, laps = 1) {
 export function setPointer(sim: GrowthSim, pointer: { col: number; row: number } | null) {
   const was = sim.pointer
   sim.pointer = pointer
-  if (sim.material === 'sand') sim.floorOpen = pointer !== null
+  if (was && !pointer && sim.material === 'water') {
+    for (const source of sim.sources) if (!source.placed && source.at === Number.POSITIVE_INFINITY) source.replaceAt = sim.tick + 60
+  }
   if (was && !pointer && sim.material === 'flowers') {
     for (const stem of sim.stems) {
       if (!stem.flower) continue
@@ -413,114 +426,255 @@ export function setPointer(sim: GrowthSim, pointer: { col: number; row: number }
   wake(sim)
 }
 
-function move(sim: GrowthSim, from: number, to: number) {
-  sim.state[to] = GRAIN
-  sim.tone[to] = sim.tone[from]
-  sim.loose[to] = sim.loose[from]
-  sim.state[from] = EMPTY
-  sim.loose[from] = 0
+
+function placeSource(sim: GrowthSim, source: Source) {
+  source.placed = true
+  sim.water[source.idx] = 8
+  sim.waterFall[source.idx] = 0
 }
 
-function knock(sim: GrowthSim): number {
-  const { pointer, cols, rows, state, loose } = sim
-  if (!pointer) return 0
-  let knocked = 0
-  const r0 = Math.max(0, pointer.row - HOVER_RADIUS)
-  const r1 = Math.min(rows - 1, pointer.row + HOVER_RADIUS)
-  const c0 = Math.max(0, pointer.col - HOVER_RADIUS)
-  const c1 = Math.min(cols - 1, pointer.col + HOVER_RADIUS)
-  for (let r = r0; r <= r1; r++) {
-    for (let c = c0; c <= c1; c++) {
-      const i = r * cols + c
-      if (state[i] !== GRAIN || loose[i] !== 0) continue
-      const dr = r - pointer.row
-      const dc = c - pointer.col
-      if (dr * dr + dc * dc > HOVER_RADIUS * HOVER_RADIUS) continue
-      const dir = sim.rng() < 0.5 ? -1 : 1
-      loose[i] = dir
-      knocked++
-      const nc = c + 2 * dir
-      if (nc >= 0 && nc < cols && state[r * cols + nc] === EMPTY && state[r * cols + c + dir] === EMPTY) {
-        move(sim, i, r * cols + nc)
-      }
+function initWater(sim: GrowthSim) {
+  const { cols, highest, lowest } = sim
+  let first = cols
+  let last = -1
+  const tally = new Map<number, number>()
+  for (let c = 0; c < cols; c++) {
+    if (lowest[c] < 0) continue
+    if (c < first) first = c
+    last = c
+    tally.set(lowest[c], (tally.get(lowest[c]) ?? 0) + 1)
+  }
+  let baseline = Math.floor(sim.textBottom)
+  let best = 0
+  for (const [row, n] of tally) {
+    if (n > best || (n === best && row > baseline)) {
+      best = n
+      baseline = row
     }
   }
-  return knocked
+  sim.floorRow = Math.min(sim.rows - 1, baseline + 2)
+  sim.floorFrom = first - 4
+  sim.floorTo = last + 4
+
+  const columns = exposedColumns(sim).filter((c) => highest[c] >= 4 && highest[c] - 3 < sim.floorRow)
+  const picked: number[] = columns.length ? [columns[0]] : []
+  while (picked.length < 3 && columns.length > picked.length) {
+    let bestColumn = -1
+    let bestDistance = -1
+    for (const c of columns) {
+      if (picked.includes(c)) continue
+      const distance = Math.min(...picked.map((p) => Math.abs(p - c)))
+      if (distance > bestDistance) {
+        bestDistance = distance
+        bestColumn = c
+      }
+    }
+    picked.push(bestColumn)
+  }
+  picked.forEach((c, i) => {
+    sim.sources.push({ idx: (highest[c] - 3) * cols + c, placed: false, at: i * 45, replaceAt: -1 })
+  })
 }
 
-function fall(sim: GrowthSim): boolean {
-  const { cols, rows, state, loose, rng } = sim
-  let moved = false
-  for (let r = rows - 1; r >= 0; r--) {
+/** One Minecraft-style flow step: fall first, then spread sideways one level lower, and dry up when unfed. */
+function flowWater(sim: GrowthSim): boolean {
+  const { cols, rows, state, water, waterFall } = sim
+  const next = new Uint8Array(water.length)
+  const nextFall = new Uint8Array(water.length)
+  const isSource = new Set<number>()
+  for (const source of sim.sources) if (source.placed) isSource.add(source.idx)
+  const open = (r: number, c: number) =>
+    r >= 0 && r < rows && c >= 0 && c < cols && state[r * cols + c] !== SOLID && !(r >= sim.floorRow && c >= sim.floorFrom && c <= sim.floorTo)
+
+  for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c
-      if (state[i] !== GRAIN) continue
-      if (r === rows - 1) {
-        if (sim.floorOpen || sim.floorRow < rows - 1) {
-          state[i] = EMPTY
-          loose[i] = 0
-          moved = true
-        } else loose[i] = 0
-        continue
+      const level = water[i]
+      if (level === 0) continue
+      const above = r > 0 ? water[i - cols] : 0
+      const left = c > 0 ? water[i - 1] : 0
+      const right = c < cols - 1 ? water[i + 1] : 0
+      const fed = isSource.has(i) || above > 0 || left > level || right > level
+      const keep = fed ? level : level - 1
+      if (keep > next[i]) {
+        next[i] = keep
+        nextFall[i] = waterFall[i]
       }
-      if (r === sim.floorRow && !sim.floorOpen) {
-        loose[i] = 0
+      if (r === rows - 1) {
+        next[i] = 0
         continue
       }
       const below = i + cols
-      const dir = loose[i]
-      if (state[below] === EMPTY) {
-        move(sim, i, below)
-        moved = true
+      if (open(r + 1, c) && water[below] === 0) {
+        next[below] = 8
+        nextFall[below] = 1
+      } else if (water[below] > 0 && waterFall[below] === 1) {
         continue
-      }
-      const first = dir !== 0 ? dir : rng() < 0.5 ? -1 : 1
-      let placed = false
-      for (let k = 0; k < 2 && !placed; k++) {
-        const d = k === 0 ? first : -first
-        const nc = c + d
-        if (nc >= 0 && nc < cols && state[below - c + nc] === EMPTY) {
-          move(sim, i, below - c + nc)
-          placed = true
-          moved = true
+      } else if (level > 1) {
+        for (const dc of [-1, 1]) {
+          const n = i + dc
+          if (open(r, c + dc) && water[n] === 0 && next[n] < level - 1) {
+            next[n] = level - 1
+            nextFall[n] = 0
+          }
         }
-        if (dir !== 0) break
-      }
-      if (!placed && dir !== 0) {
-        const nc = c + dir
-        if (nc >= 0 && nc < cols && state[r * cols + nc] === EMPTY) {
-          move(sim, i, r * cols + nc)
-          moved = true
-        } else loose[i] = 0
       }
     }
   }
-  return moved
+  for (let c = 0; c < cols; c++) {
+    next[(rows - 1) * cols + c] = 0
+    nextFall[(rows - 1) * cols + c] = 0
+  }
+  for (const source of sim.sources) {
+    if (source.placed) {
+      next[source.idx] = 8
+      nextFall[source.idx] = 0
+    }
+  }
+  let changed = false
+  for (let i = 0; i < water.length; i++) {
+    if (water[i] !== next[i] || waterFall[i] !== nextFall[i]) changed = true
+    water[i] = next[i]
+    waterFall[i] = nextFall[i]
+  }
+  return changed
 }
 
-function stepSand(sim: GrowthSim): boolean {
-  const { state, tone, rng } = sim
-  let active = false
-  const hovering = sim.pointer !== null
-  if (hovering) {
-    const knocked = knock(sim)
-    if (knocked > 0) {
-      sim.spawned = Math.max(0, sim.spawned - knocked)
-      active = true
-    }
-  }
-  if (!hovering && sim.spawned < SAND_LIMIT) {
-    active = true
-    for (let n = 0; n < SAND_PER_TICK; n++) {
-      const c = sim.pour[sim.spawned % sim.pour.length]
-      if (state[c] === EMPTY) {
-        state[c] = GRAIN
-        tone[c] = Math.floor(rng() * 17)
-        sim.spawned++
+function stepWater(sim: GrowthSim): boolean {
+  const { pointer, cols } = sim
+  for (const source of sim.sources) {
+    if (!source.placed && source.replaceAt < 0 && sim.tick >= source.at && !pointer) placeSource(sim, source)
+    if (pointer && source.placed) {
+      const dr = Math.floor(source.idx / cols) - pointer.row
+      const dc = (source.idx % cols) - pointer.col
+      if (dr * dr + dc * dc <= WATER_HOVER_RADIUS * WATER_HOVER_RADIUS) {
+        source.placed = false
+        source.replaceAt = -1
+        source.at = Number.POSITIVE_INFINITY
       }
     }
+    if (!pointer && source.at === Number.POSITIVE_INFINITY && source.replaceAt >= 0 && sim.tick >= source.replaceAt) {
+      source.at = 0
+      source.replaceAt = -1
+    }
   }
-  return fall(sim) || active
+  if (sim.tick % FLOW_EVERY === 0) flowWater(sim)
+  return true
+}
+
+function dropOrbs(sim: GrowthSim) {
+  const { cols, rng } = sim
+  const columns = exposedColumns(sim)
+  sim.orbs = []
+  for (let i = 0; i < ORB_COUNT; i++) {
+    const c = columns[i % Math.max(1, columns.length)] ?? Math.floor(cols / 2)
+    sim.orbs.push({
+      x: c + 0.5,
+      y: 0.5,
+      vx: 0,
+      vy: 0,
+      mode: 'fall',
+      bounced: false,
+      startAt: sim.tick + Math.floor(rng() * 60),
+      period: 1.6 + rng() * 0.8,
+      phase: rng() * Math.PI * 2,
+      restY: 0,
+      gone: false,
+    })
+  }
+  sim.collected = 0
+  sim.doneAt = -1
+}
+
+const solidAtXp = (sim: GrowthSim, x: number, y: number) => {
+  const c = Math.floor(x)
+  const r = Math.floor(y)
+  if (c < 0 || c >= sim.cols || r >= sim.rows) return true
+  if (r < 0) return false
+  return sim.state[r * sim.cols + c] === SOLID
+}
+
+function stepOrbs(sim: GrowthSim): boolean {
+  const { pointer } = sim
+  for (const orb of sim.orbs) {
+    if (orb.gone || sim.tick < orb.startAt) continue
+    let chasing = false
+    if (pointer) {
+      const dx = pointer.col + 0.5 - orb.x
+      const dy = pointer.row + 0.5 - orb.y
+      const d = Math.hypot(dx, dy)
+      if (d <= COLLECT_RADIUS) {
+        orb.gone = true
+        sim.collected++
+        for (let k = 0; k < 4; k++) {
+          const angle = (k / 4) * Math.PI * 2 + Math.PI / 4
+          sim.sparks.push({ x: orb.x, y: orb.y, vx: (Math.cos(angle) * 3) / SPARK_TICKS, vy: (Math.sin(angle) * 3) / SPARK_TICKS, ttl: SPARK_TICKS })
+        }
+        if (sim.collected === ORB_COUNT) sim.doneAt = sim.tick
+        continue
+      }
+      if (d < CHASE_RADIUS) {
+        chasing = true
+        const accel = 0.05 * (1 + 2 * (1 - d / CHASE_RADIUS))
+        orb.vx += (dx / d) * accel
+        orb.vy += (dy / d) * accel
+        const speed = Math.hypot(orb.vx, orb.vy)
+        if (speed > ORB_MAX_CHASE) {
+          orb.vx *= ORB_MAX_CHASE / speed
+          orb.vy *= ORB_MAX_CHASE / speed
+        }
+        orb.mode = 'chase'
+        orb.bounced = false
+      }
+    }
+    if (!chasing && orb.mode === 'chase') {
+      orb.mode = 'fall'
+      orb.vx *= 0.5
+    }
+    if (orb.mode === 'rest') continue
+    if (orb.mode === 'fall') orb.vy = Math.min(ORB_MAX_FALL, orb.vy + ORB_GRAVITY)
+    // Axis-separated collision so orbs slide along the letters.
+    if (solidAtXp(sim, orb.x + orb.vx, orb.y)) orb.vx = 0
+    else orb.x += orb.vx
+    if (solidAtXp(sim, orb.x, orb.y + orb.vy)) {
+      if (orb.mode === 'fall' && orb.vy > 0) {
+        if (!orb.bounced && orb.vy > 0.25) {
+          orb.vy = -orb.vy * ORB_RESTITUTION
+          orb.bounced = true
+        } else {
+          orb.mode = 'rest'
+          orb.vx = 0
+          orb.vy = 0
+          orb.restY = Math.floor(orb.y + 0.5) - 0.5
+          orb.y = orb.restY
+        }
+      } else orb.vy = 0
+    } else orb.y += orb.vy
+  }
+  for (const spark of sim.sparks) {
+    spark.x += spark.vx
+    spark.y += spark.vy
+    spark.ttl--
+  }
+  sim.sparks = sim.sparks.filter((s) => s.ttl > 0)
+  if (sim.doneAt >= 0 && sim.collected === ORB_COUNT) {
+    if (sim.doneAt === sim.tick) sim.onComplete?.()
+    if (sim.tick - sim.doneAt >= 90) dropOrbs(sim)
+  }
+  return true
+}
+
+function restOrbs(sim: GrowthSim) {
+  const columns = exposedColumns(sim)
+  sim.orbs.forEach((orb, i) => {
+    const c = columns[i % Math.max(1, columns.length)]
+    if (c === undefined) return
+    orb.x = c + 0.5
+    orb.restY = sim.highest[c] - 1 + 0.5
+    orb.y = orb.restY
+    orb.mode = 'rest'
+    orb.startAt = 0
+  })
 }
 
 const plusOffsets = (cols: number) => [-cols, 1, cols, -1]
@@ -733,7 +887,8 @@ function stepFlies(sim: GrowthSim): boolean {
 export function stepSim(sim: GrowthSim) {
   sim.tick++
   let active = false
-  if (sim.material === 'sand') active = stepSand(sim)
+  if (sim.material === 'water') active = stepWater(sim)
+  else if (sim.material === 'xp') active = stepOrbs(sim)
   else if (sim.material === 'flowers') active = stepFlowers(sim)
   else if (sim.material === 'current') active = stepCurrent(sim)
   else active = stepFlies(sim)
@@ -753,6 +908,18 @@ export function settleSim(sim: GrowthSim, maxTicks = 6000) {
       fly.y = sim.highest[c] - 0.5
       fly.rest = 1
     })
+    sim.idle = SLEEP_AFTER
+    return
+  }
+  if (sim.material === 'xp') {
+    sim.still = true
+    restOrbs(sim)
+    sim.idle = SLEEP_AFTER
+    return
+  }
+  if (sim.material === 'water') {
+    sim.still = true
+    for (let i = 0; i < 600; i++) stepSim(sim)
     sim.idle = SLEEP_AFTER
     return
   }
@@ -782,8 +949,6 @@ const FLY_DARK: [number, number, number] = [255, 225, 120]
 
 const pack = (r: number, g: number, b: number, a: number) =>
   (Math.round(a * 255) << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r)
-
-const clamp255 = (v: number) => Math.min(255, Math.max(0, v))
 
 function paintAt(sim: GrowthSim, out: Uint32Array, col: number, row: number, value: number) {
   if (col < 0 || row < 0 || col >= sim.cols || row >= sim.rows) return
@@ -856,22 +1021,51 @@ function paintFlies(sim: GrowthSim, out: Uint32Array, theme: GrowthTheme) {
   }
 }
 
+const WATER = hex('#3f76e4')
+const ORB_A = hex('#9be83a')
+const ORB_B = hex('#eaff4f')
+const SPARK = hex('#f2d84b')
+
+function paintWater(sim: GrowthSim, out: Uint32Array) {
+  const step = Math.floor(sim.tick / 4)
+  for (let i = 0; i < sim.water.length; i++) {
+    const level = sim.water[i]
+    if (level === 0) continue
+    let alpha = sim.waterFall[i] ? 0.8 : 0.5 + 0.05 * level
+    if (!sim.still) alpha += (Math.imul(i + 1, 2654435761) ^ Math.imul(step + 1, 40503)) & 1 ? 0.06 : -0.06
+    out[i] = pack(WATER[0], WATER[1], WATER[2], Math.min(1, Math.max(0.05, alpha)))
+  }
+}
+
+function paintOrbs(sim: GrowthSim, out: Uint32Array) {
+  for (const orb of sim.orbs) {
+    if (orb.gone || sim.tick < orb.startAt) continue
+    const swing = sim.still ? 0 : Math.sin((sim.tick / 30 / orb.period) * Math.PI * 2 + orb.phase)
+    const y = orb.mode === 'rest' ? orb.restY + 0.4 * swing : orb.y
+    const t = sim.still ? 0 : 0.5 + 0.5 * swing
+    const r = ORB_A[0] + (ORB_B[0] - ORB_A[0]) * t
+    const g = ORB_A[1] + (ORB_B[1] - ORB_A[1]) * t
+    const b = ORB_A[2] + (ORB_B[2] - ORB_A[2]) * t
+    const col = Math.floor(orb.x)
+    const row = Math.floor(y)
+    paintAt(sim, out, col, row, pack(r, g, b, 1))
+    const halo = pack(r, g, b, 0.3)
+    paintAt(sim, out, col - 1, row, halo)
+    paintAt(sim, out, col + 1, row, halo)
+    paintAt(sim, out, col, row - 1, halo)
+    paintAt(sim, out, col, row + 1, halo)
+  }
+  for (const spark of sim.sparks) {
+    paintAt(sim, out, Math.floor(spark.x), Math.floor(spark.y), pack(SPARK[0], SPARK[1], SPARK[2], spark.ttl / SPARK_TICKS))
+  }
+}
+
 /** Writes one RGBA pixel per cell (little-endian packed) for `putImageData`. */
 export function paintSim(sim: GrowthSim, out: Uint32Array, theme: GrowthTheme) {
   out.fill(0)
-  if (sim.material === 'sand') {
-    const { state, tone } = sim
-    for (let i = 0; i < state.length; i++) {
-      if (state[i] !== GRAIN) continue
-      const k = 1 + ((tone[i] - 8) / 8) * 0.08
-      out[i] = pack(
-        clamp255(theme.accent[0] * k),
-        clamp255(theme.accent[1] * k),
-        clamp255(theme.accent[2] * k),
-        1,
-      )
-    }
-  } else if (sim.material === 'flowers') paintFlowers(sim, out, theme)
+  if (sim.material === 'water') paintWater(sim, out)
+  else if (sim.material === 'xp') paintOrbs(sim, out)
+  else if (sim.material === 'flowers') paintFlowers(sim, out, theme)
   else if (sim.material === 'current') paintCurrent(sim, out, theme)
   else paintFlies(sim, out, theme)
 }

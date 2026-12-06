@@ -16,6 +16,8 @@ export const SECRETS = [
   { id: 'honk', name: 'Got honked at', where: 'Footer' },
   { id: 'bounce', name: 'Pulled past the end', where: 'The very bottom' },
   { id: 'palette', name: 'Found the palette', where: 'Anywhere' },
+  { id: 'summit', name: 'Planted a flag', where: 'Experience' },
+  { id: 'levelup', name: 'Levelled up', where: 'Contact' },
 ] as const
 
 export type SecretId = (typeof SECRETS)[number]['id']
@@ -52,6 +54,10 @@ function commit(next: SecretsState) {
 export function discover(id: SecretId) {
   if (state.found.has(id)) return
   commit({ found: new Set(state.found).add(id) })
+}
+
+export function hasFound(id: SecretId): boolean {
+  return state.found.has(id)
 }
 
 export function resetSecrets() {

@@ -11,6 +11,7 @@ import { setProjectHover, useIsProjectHovered } from '../hooks/projectHover'
 import { openProject, projectHref } from '../hooks/useRoute'
 import { PixelTip } from './PixelTip'
 import { HeadingGrowth } from './HeadingGrowth'
+import { loadCaseStudy } from '../hooks/caseStudyModule'
 
 export function GithubIcon({ className = '' }: { className?: string }) {
   return (
@@ -262,6 +263,8 @@ export function ProjectCard({
               openProject(project.slug, event.currentTarget.closest<HTMLElement>('[data-project-card]'))
             }}
             aria-label={`Read the ${project.name} breakdown`}
+            onPointerEnter={() => void loadCaseStudy()}
+            onFocus={() => void loadCaseStudy()}
           >
             <span>Breakdown</span>
             <CaseArrowIcon />
@@ -314,7 +317,7 @@ export function ProjectsSection() {
     <section className="longform-section projects-section" id="projects" aria-labelledby="projects-heading">
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="projects-heading" className="longform-heading">
-          <HeadingGrowth material="sand">Projects</HeadingGrowth>
+          <HeadingGrowth material="water">Projects</HeadingGrowth>
         </h2>
       </BlurFade>
 

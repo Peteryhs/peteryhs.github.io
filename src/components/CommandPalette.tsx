@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { discover } from '../hooks/secrets'
 import { createPortal } from 'react-dom'
 import { projectsData } from '../content/projects'
-import { topicById, type TopicId } from '../content/site'
+import { resumeUrl, topicById, type TopicId } from '../content/site'
 import { getRoute, navigate, openProject } from '../hooks/useRoute'
 
 const EMAIL = 'contact@mail.peteryhs.com'
@@ -127,6 +127,10 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
 
   const commands = useMemo<Command[]>(() => {
     const introTopics: TopicId[] = ['about', 'waterloo', 'compeng', 'watcloud', 'hacktheridge', 'projects', 'systems', 'ml', 'electronics', 'minecraft', 'photography']
+    const resume = resumeUrl
+    const resumeCommands: Command[] = resume
+      ? [{ id: 'resume', group: 'Elsewhere', label: 'Résumé', hint: 'PDF', keywords: 'cv resume pdf', icon: icons.arrow, external: true, run: () => openExternal(resume) }]
+      : []
     return [
       { id: 'top', group: 'Jump to', label: 'Top', keywords: 'home intro start', icon: icons.up, run: () => onHome(() => window.scrollTo({ top: 0, behavior: 'smooth' })) },
       { id: 'sec-about', group: 'Jump to', label: 'About', keywords: 'bento profile', icon: icons.hash, run: () => scrollToId('about') },
@@ -158,6 +162,7 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
       { id: 'gh', group: 'Elsewhere', label: 'GitHub', hint: '@Peteryhs', keywords: 'code repos', icon: icons.arrow, external: true, run: () => openExternal('https://github.com/Peteryhs') },
       { id: 'gh2', group: 'Elsewhere', label: 'GitHub (projects)', hint: '@ShaoRou459', keywords: 'code repos', icon: icons.arrow, external: true, run: () => openExternal('https://github.com/ShaoRou459') },
       { id: 'li', group: 'Elsewhere', label: 'LinkedIn', keywords: 'resume work', icon: icons.arrow, external: true, run: () => openExternal('https://www.linkedin.com/in/peter-shao-ysh/') },
+      ...resumeCommands,
       { id: 'mail', group: 'Elsewhere', label: 'Send an email', hint: EMAIL, keywords: 'contact mail', icon: icons.mail, run: () => openExternal(`mailto:${EMAIL}`) },
 
       {

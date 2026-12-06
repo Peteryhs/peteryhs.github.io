@@ -16,11 +16,12 @@ import {
   type GrowthMaterial,
   type GrowthSim,
 } from './headingGrowthEngine'
+import { discover } from '../hooks/secrets'
 import { readThemeColors, watchTheme } from './themeColors'
 
 const TICK_MS = 1000 / 30
 const LAP_EVERY_MS = 8000
-const SEEDS: Record<GrowthMaterial, number> = { flowers: 11, current: 23, sand: 37, fireflies: 41 }
+const SEEDS: Record<GrowthMaterial, number> = { flowers: 11, current: 23, water: 37, fireflies: 41, xp: 53 }
 
 export function HeadingGrowth({
   material,
@@ -65,7 +66,7 @@ export function HeadingGrowth({
 
     const frame = (now: number) => {
       raf = 0
-      if (!sim || disposed || !onScreen) return
+      if (!sim || disposed || !onScreen || document.hidden) return
       if (!last) last = now
       acc += now - last
       last = now
@@ -83,7 +84,7 @@ export function HeadingGrowth({
 
     let lapTimer = 0
     const syncLapTimer = () => {
-      const wanted = material === 'current' && started && onScreen && !reduced
+      const wanted = material === 'current' && started && onScreen && !document.hidden && !reduced
       if (wanted && !lapTimer) {
         lapTimer = window.setInterval(() => {
           if (!sim || sim.runners.length === 0) return
@@ -97,7 +98,7 @@ export function HeadingGrowth({
     }
 
     const schedule = () => {
-      if (raf || !sim || !started || !onScreen || reduced || isAsleep(sim)) return
+      if (raf || !sim || !started || !onScreen || document.hidden || reduced || isAsleep(sim)) return
       last = 0
       acc = 0
       raf = requestAnimationFrame(frame)
@@ -144,6 +145,7 @@ export function HeadingGrowth({
       canvas.style.height = `${rows * CELL}px`
       image = new ImageData(cols, rows)
       pixels = new Uint32Array(image.data.buffer)
+      if (material === 'xp') sim.onComplete = () => discover('levelup')
       if (reduced || settleNow) settleSim(sim)
       paint()
       schedule()
@@ -198,10 +200,24 @@ export function HeadingGrowth({
       setPointer(sim, null)
       schedule()
     }
-    const interactive = finePointer && !reduced
-    if (interactive) {
-      heading?.addEventListener('pointermove', onPointerMove)
-      heading?.addEventListener('pointerleave', onPointerLeave)
+    let touchTimer = 0
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || !sim) return
+      onPointerMove(event)
+      window.clearTimeout(touchTimer)
+      touchTimer = window.setTimeout(onPointerLeave, 1200)
+    }
+    const onVisibility = () => {
+      syncLapTimer()
+      schedule()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!reduced) {
+      if (finePointer) {
+        heading?.addEventListener('pointermove', onPointerMove)
+        heading?.addEventListener('pointerleave', onPointerLeave)
+      }
+      heading?.addEventListener('pointerdown', onPointerDown)
     }
 
     const unwatchTheme = watchTheme(() => {
@@ -218,6 +234,9 @@ export function HeadingGrowth({
       document.fonts?.removeEventListener?.('loadingdone', onFontsDone)
       heading?.removeEventListener('pointermove', onPointerMove)
       heading?.removeEventListener('pointerleave', onPointerLeave)
+      heading?.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.clearTimeout(touchTimer)
       unwatchTheme()
     }
   }, [material])

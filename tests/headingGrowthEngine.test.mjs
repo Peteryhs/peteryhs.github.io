@@ -3,7 +3,6 @@ import test from 'node:test'
 import {
   EMPTY,
   FLOWER,
-  GRAIN,
   SOLID,
   STEM,
   createSim,
@@ -50,7 +49,7 @@ test('flowers grow only from exposed letter tops and stay out of the letters', (
     assert.ok(stem.cells.length <= 6)
     for (const cell of stem.cells) assert.equal(sim.state[cell], STEM)
   }
-  assert.equal(count(sim, SOLID), count(createSim('sand', COLS, ROWS, letters(), 14, 30), SOLID))
+  assert.equal(count(sim, SOLID), count(createSim('current', COLS, ROWS, letters(), 14, 30), SOLID))
   assert.ok(count(sim, FLOWER) > 0)
 })
 
@@ -136,27 +135,91 @@ test('fireflies keep to open cells at a gentle speed and perch on letter tops wh
   }
 })
 
-test('sand rests on the baseline floor and the floor opens while hovered', () => {
-  const sim = make('sand', 5)
-  assert.equal(sim.baseline, 25)
-  assert.equal(sim.floorRow, 26)
+test('water falls off the letters, never enters them, and dries when its source is picked up', () => {
+  const sim = make('water', 5)
+  assert.equal(sim.sources.length, 3)
+  const sourceCols = sim.sources.map((source) => source.idx % COLS)
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.abs(sourceCols[i] - sourceCols[j]) >= 12)
+  assert.equal(sim.floorRow, 27)
   settleSim(sim)
-  assert.equal(count(sim, GRAIN), 90)
-  for (let i = 0; i < sim.state.length; i++) {
-    if (sim.state[i] !== GRAIN) continue
-    assert.ok(Math.floor(i / COLS) <= sim.floorRow)
-    if (Math.floor(i / COLS) < sim.floorRow) assert.notEqual(sim.state[i + COLS], EMPTY, 'resting grain is supported')
+  assert.ok(sim.sources.every((s) => s.placed))
+  let below = 0
+  for (let i = 0; i < sim.water.length; i++) {
+    if (!sim.water[i]) continue
+    assert.notEqual(sim.state[i], SOLID)
+    assert.ok(sim.water[i] >= 1 && sim.water[i] <= 8)
+    if (Math.floor(i / COLS) > 26) below++
   }
-  setPointer(sim, { col: 30, row: 26 })
-  for (let i = 0; i < 200; i++) stepSim(sim)
-  assert.ok(count(sim, GRAIN) < 90)
+  assert.ok(below > 0, 'water drips off the ends below the letters')
+  let pool = 0
+  for (let r = sim.floorRow; r < ROWS; r++) {
+    for (let c = sim.floorFrom; c <= sim.floorTo; c++) assert.equal(sim.water[r * COLS + c], 0, 'no water at or below the floor within the text span')
+  }
+  for (let c = 0; c < COLS; c++) if (sim.water[(sim.floorRow - 1) * COLS + c]) pool++
+  assert.ok(pool > 0, 'water pools on the row above the floor')
+  const first = sim.sources[0]
+  setPointer(sim, { col: first.idx % COLS, row: Math.floor(first.idx / COLS) })
+  for (let i = 0; i < 150; i++) stepSim(sim)
+  assert.equal(first.placed, false)
+  assert.equal(sim.water[first.idx], 0)
   setPointer(sim, null)
+  for (let i = 0; i < 90; i++) stepSim(sim)
+  assert.equal(first.placed, true)
+})
+
+test('water only spreads one level lower and leaves the grid at the bottom', () => {
+  const sim = make('water', 5)
   settleSim(sim)
-  assert.ok(isAsleep(sim))
+  for (let c = 0; c < COLS; c++) assert.equal(sim.water[(ROWS - 1) * COLS + c], 0)
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS - 1; c++) {
+      const a = sim.water[r * COLS + c]
+      const b = sim.water[r * COLS + c + 1]
+      if (a && b && !sim.waterFall[r * COLS + c] && !sim.waterFall[r * COLS + c + 1]) assert.ok(Math.abs(a - b) <= 1)
+    }
+  }
+})
+
+test('xp orbs drop onto the letters, can be collected, and a new set drops after the last', () => {
+  const sim = make('xp', 6)
+  let completed = 0
+  sim.onComplete = () => completed++
+  assert.equal(sim.orbs.length, 9)
+  for (let i = 0; i < 400; i++) stepSim(sim)
+  for (const orb of sim.orbs) {
+    assert.equal(orb.mode, 'rest')
+    assert.equal(sim.state[Math.floor(orb.restY + 1) * COLS + Math.floor(orb.x)], SOLID)
+  }
+  for (const orb of [...sim.orbs]) {
+    setPointer(sim, { col: Math.floor(orb.x), row: Math.floor(orb.restY) })
+    stepSim(sim)
+  }
+  assert.equal(sim.collected, 9)
+  assert.ok(sim.sparks.length > 0)
+  assert.equal(completed, 1)
+  setPointer(sim, null)
+  for (let i = 0; i < 100; i++) stepSim(sim)
+  assert.equal(sim.orbs.length, 9)
+  assert.ok(sim.orbs.every((o) => !o.gone))
+  assert.equal(completed, 1)
+})
+
+test('xp orbs chase a nearby pointer without entering the letters', () => {
+  const sim = make('xp', 6)
+  for (let i = 0; i < 400; i++) stepSim(sim)
+  setPointer(sim, { col: 30, row: 10 })
+  for (let i = 0; i < 120; i++) {
+    stepSim(sim)
+    for (const orb of sim.orbs) {
+      if (orb.gone) continue
+      assert.notEqual(sim.state[Math.floor(orb.y) * COLS + Math.floor(orb.x)], SOLID)
+      assert.ok(Math.hypot(orb.vx, orb.vy) <= 1.401)
+    }
+  }
 })
 
 test('the simulation is deterministic for a seed', () => {
-  for (const material of ['flowers', 'current', 'sand', 'fireflies']) {
+  for (const material of ['flowers', 'current', 'water', 'fireflies', 'xp']) {
     const a = make(material, 4)
     const b = make(material, 4)
     for (let i = 0; i < 400; i++) {
@@ -166,5 +229,7 @@ test('the simulation is deterministic for a seed', () => {
     assert.deepEqual(a.state, b.state)
     assert.deepEqual(a.flies, b.flies)
     assert.deepEqual(a.runners, b.runners)
+    assert.deepEqual(a.water, b.water)
+    assert.deepEqual(a.orbs, b.orbs)
   }
 })

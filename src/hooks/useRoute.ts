@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { projectsData } from '../content/projects'
+import { loadCaseStudy } from './caseStudyModule'
 import { clearProjectHover } from './projectHover'
 
 /**
@@ -287,7 +288,9 @@ export function navigate(route: Route, source?: HTMLElement | null): Promise<voi
 }
 
 export const openProject = (slug: string, source?: HTMLElement | null) =>
-  navigate({ name: 'project', slug }, source)
+  loadCaseStudy()
+    .catch(() => {})
+    .then(() => navigate({ name: 'project', slug }, source))
 
 export const getRoute = () => current
 

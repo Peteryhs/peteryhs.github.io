@@ -1,178 +1,303 @@
-import { useEffect, useRef } from 'react'
-import { readThemeColors, watchTheme, type ThemeColors } from '../themeColors'
-import type { ExperienceId } from '../ExperienceSection'
-import { createContour } from './contour'
-import type { BackdropAnchor, BackdropFrame, BackdropItem, BackdropRenderer } from './types'
+import { memo, useEffect, useRef } from 'react'
+import { discover, hasFound } from '../../hooks/secrets'
+import { readThemeColors, watchTheme } from '../themeColors'
+import { buildChains, tracePath, type Chain, type Peak } from './geometry'
+import { createGlints } from './glints'
+import type { BackdropStore } from './store'
+import { clamp, easeOutCubic, rgba } from './util'
 
-export interface ExperienceBackdropProps {
-  items: BackdropItem[]
-  activeId: ExperienceId | null
-  hoveredId: ExperienceId | null
-  storyId: string | null
-  storyIndex: number
-}
+const REVEAL_SECONDS = 2.4
+const EXTRA_HEIGHT = 600
+const REBUILD_DELAY = 200
+const PEAK_REACH = 30
+const INTERACTIVE = 'a, button, input, textarea, select, [role="button"], .bento-card'
 
-type LiveState = ExperienceBackdropProps
+const peakIndex = (id: string | null) => (id === 'watcloud' ? 0 : id === 'hacktheridge' ? 1 : -1)
 
-export function ExperienceBackdrop(state: ExperienceBackdropProps) {
+/**
+ * The Experience map. Terrain is static: the lines are drawn in once, a warm copy of them is revealed
+ * around the focused role by CSS, and only the travelling glints animate. Role changes reach it
+ * through `store` and never re-render React or rebuild anything.
+ */
+export const ExperienceBackdrop = memo(function ExperienceBackdrop({ store }: { store: BackdropStore }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const liveRef = useRef<LiveState>(state)
-  const redrawRef = useRef<(() => void) | null>(null)
-  liveRef.current = state
-
-  useEffect(() => {
-    redrawRef.current?.()
-  }, [state.activeId, state.hoveredId, state.storyId, state.storyIndex, state.items])
 
   useEffect(() => {
     const host = hostRef.current
-    const canvas = canvasRef.current
-    if (!host || !canvas) return
+    if (!host) return
     if (typeof ResizeObserver === 'undefined' || typeof IntersectionObserver === 'undefined') return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    const canvases = host.querySelectorAll('canvas')
+    const flagLayer = host.querySelector('.experience-flags') as HTMLElement | null
+    const linesCanvas = canvases[0]
+    const glowCanvas = canvases[1]
+    const glintCanvas = canvases[2]
+    const linesCtx = linesCanvas?.getContext('2d')
+    const glowCtx = glowCanvas?.getContext('2d')
+    const glintCtx = glintCanvas?.getContext('2d')
+    if (!linesCtx || !glowCtx || !glintCtx || !flagLayer) return
 
-    let renderer: BackdropRenderer | null = null
-    let colors: ThemeColors = readThemeColors()
-    let width = 0
-    let height = 0
-    let dpr = 1
-    let elapsed = 0
-    let last = 0
-    let raf = 0
-    let visible = true
-    let still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let pressed = false
-    let pointerClient: { x: number; y: number } | null = null
-    let disposed = false
-
-    const anchors: BackdropAnchor[] = liveRef.current.items.map((item) => ({
-      id: item.id,
-      y: 0,
-      h: 0,
-      active: false,
-      pointed: false,
-      months: item.months,
-      upcoming: item.upcoming,
-    }))
-    const pointerOut = { x: 0, y: 0 }
-    const frame: BackdropFrame = {
-      ctx,
-      w: 0,
-      h: 0,
-      t: 0,
-      dt: 0,
-      dark: colors.dark,
-      colors,
-      contentRight: 0,
-      anchors,
-      pointer: null,
-      pressed: false,
-      storyId: null,
-      storyIndex: -1,
-      still,
-    }
-
-    const build = () => {
-      renderer?.dispose?.()
-      renderer = createContour(requestRedraw)
-    }
-
-    const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1)
-      width = host.clientWidth
-      height = host.clientHeight
-      canvas.width = Math.max(1, Math.round(width * dpr))
-      canvas.height = Math.max(1, Math.round(height * dpr))
-    }
-
-    const measure = () => {
-      const live = liveRef.current
-      const box = host.getBoundingClientRect()
-      const showcase = host.parentElement?.querySelector('.experience-showcase')
-      frame.w = width
-      frame.h = height
-      frame.colors = colors
-      frame.dark = colors.dark
-      frame.still = still
-      frame.contentRight = showcase ? showcase.getBoundingClientRect().right - box.left : 0
-      frame.pressed = pressed
-      frame.storyId = live.storyId
-      frame.storyIndex = live.storyIndex
-      for (let i = 0; i < anchors.length; i++) {
-        const anchor = anchors[i]
-        const panel = document.getElementById(`experience-panel-${anchor.id}`)
-        if (panel) {
-          const rect = panel.getBoundingClientRect()
-          anchor.y = rect.top + rect.height / 2 - box.top
-          anchor.h = rect.height
-        }
-        anchor.active = anchor.id === live.activeId
-        anchor.pointed = anchor.id === live.hoveredId
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const reduced = reducedQuery.matches
+    const debug = (() => {
+      try {
+        return localStorage.getItem('expbg-debug') === '1'
+      } catch {
+        return false
       }
-      if (pointerClient) {
-        const x = pointerClient.x - box.left
-        const y = pointerClient.y - box.top
-        if (x >= 0 && y >= 0 && x <= width && y <= height) {
-          pointerOut.x = x
-          pointerOut.y = y
-          frame.pointer = pointerOut
-        } else frame.pointer = null
-      } else frame.pointer = null
+    })()
+
+    let theme = readThemeColors()
+    const glints = createGlints()
+    glints.setTheme(theme.dark, theme.ink)
+
+    let chains: Chain[] = []
+    let peaks: Peak[] = [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ]
+    let drawn = new Float32Array(0)
+    let spanFrom = new Float32Array(0)
+    let spanTo = new Float32Array(0)
+    let x0 = 0
+    let mapHeight = 0
+    let builtWidth = 0
+    let built = false
+    let drawInDone = false
+    let revealStart = -1
+    let visible = false
+    let raf = 0
+    let last = 0
+    let rebuildTimer = 0
+    let focus = -1
+    let pointed = false
+    const planted = [false, false]
+    const buffers: Record<string, HTMLCanvasElement> = {}
+    const flags: HTMLElement[] = []
+    let frameMs = 0
+    let frameCount = 0
+    let reportAt = 0
+
+    const scales = () => {
+      const dpr = window.devicePixelRatio || 1
+      return { lines: Math.min(dpr, 2), glow: Math.min(dpr, 1.5), glints: Math.min(dpr, 1.5) }
     }
 
-    const render = (dt: number) => {
-      if (!renderer || width < 1 || height < 1) return
-      measure()
-      frame.dt = dt
-      frame.t = still ? 0 : elapsed
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, width, height)
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.globalAlpha = 1
-      ctx.setLineDash([])
-      renderer.draw(frame)
+    /** Strokes one style class of chains; `from`/`to` hold the arc-length span per chain (null = whole chain). */
+    function strokeClass(ctx: CanvasRenderingContext2D, index: boolean, lineWidth: number, style: string, from: Float32Array | null, to: Float32Array | null) {
+      ctx.beginPath()
+      for (let i = 0; i < chains.length; i++) {
+        const chain = chains[i]
+        if ((chain.level % 5 === 0) !== index) continue
+        const a = from ? from[i] : 0
+        const b = to ? to[i] : chain.len
+        if (b > a) tracePath(ctx, chain, a, b)
+      }
+      ctx.lineWidth = lineWidth
+      ctx.strokeStyle = style
+      ctx.stroke()
     }
 
-    const loop = (now: number) => {
+    function drawLines(ctx: CanvasRenderingContext2D) {
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      const normal = rgba(theme.ink, theme.dark ? 0.2 : 0.16)
+      const strong = rgba(theme.ink, 0.32)
+      strokeClass(ctx, false, 1, normal, null, null)
+      strokeClass(ctx, true, 1.3, strong, null, null)
+    }
+
+    function drawGlow(ctx: CanvasRenderingContext2D) {
+      ctx.lineJoin = 'round'
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      for (const chain of chains) tracePath(ctx, chain, 0, chain.len)
+      ctx.lineWidth = 1.4
+      ctx.strokeStyle = theme.dark ? 'rgba(238,150,84,0.55)' : 'rgba(214,120,60,0.55)'
+      ctx.stroke()
+    }
+
+    /** Draws a layer offscreen and swaps it in synchronously, so a rebuild never shows a blank frame. */
+    function paintLayer(name: string, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, scale: number, width: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+      const buffer = (buffers[name] ??= document.createElement('canvas'))
+      buffer.width = Math.round(width * scale)
+      buffer.height = Math.round(mapHeight * scale)
+      const bctx = buffer.getContext('2d')
+      if (!bctx) return
+      bctx.setTransform(scale, 0, 0, scale, -x0 * scale, 0)
+      draw(bctx)
+      if (canvas.width !== buffer.width || canvas.height !== buffer.height) {
+        canvas.width = buffer.width
+        canvas.height = buffer.height
+      } else ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.drawImage(buffer, 0, 0)
+    }
+
+    function sizeCanvas(canvas: HTMLCanvasElement, width: number) {
+      canvas.style.left = `${x0}px`
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${mapHeight}px`
+    }
+
+    function updateFlags() {
+      for (let i = 0; i < 2; i++) {
+        let flag = flags[i]
+        if (!flag) {
+          flag = document.createElement('span')
+          flag.className = 'experience-flag'
+          flagLayer!.appendChild(flag)
+          flags[i] = flag
+        }
+        flag.style.left = `${peaks[i].x - 1}px`
+        flag.style.top = `${peaks[i].y - 14}px`
+        flag.classList.toggle('is-planted', planted[i])
+      }
+    }
+
+    function applyState() {
+      const { activeId, hoveredId } = store.get()
+      const hover = peakIndex(hoveredId)
+      const active = peakIndex(activeId)
+      focus = hover >= 0 ? hover : active
+      pointed = hover >= 0
+      host!.classList.toggle('is-hover', hover >= 0)
+      host!.classList.toggle('is-active', hover < 0 && active >= 0)
+      if (focus >= 0 && built) {
+        host!.style.setProperty('--peak-x', `${peaks[focus].x}px`)
+        host!.style.setProperty('--peak-y', `${peaks[focus].y}px`)
+      }
+    }
+
+    function build(first: boolean) {
+      const width = host!.clientWidth
+      if (width < 1) return
+      const hostBox = host!.getBoundingClientRect()
+      const showcase = host!.parentElement?.querySelector('.experience-showcase')
+      const contentRight = showcase ? showcase.getBoundingClientRect().right - hostBox.left : 0
+      mapHeight = Math.ceil((host!.clientHeight + EXTRA_HEIGHT) / 100) * 100
+      const span = width - contentRight
+      const panelY = (id: string) => {
+        const el = document.getElementById(`experience-panel-${id}`)
+        if (!el) return mapHeight / 2
+        const box = el.getBoundingClientRect()
+        return box.top + box.height / 2 - hostBox.top
+      }
+      peaks = [
+        { x: contentRight + 0.42 * span, y: panelY('watcloud') },
+        { x: contentRight + 0.6 * span, y: panelY('hacktheridge') },
+      ]
+      x0 = Math.max(0, Math.floor((contentRight - 60) / 10) * 10)
+      host!.style.setProperty('--content-right', `${contentRight}px`)
+      chains = buildChains(width, mapHeight, x0, peaks)
+      builtWidth = width
+      built = true
+
+      const cssWidth = width - x0
+      const s = scales()
+      sizeCanvas(linesCanvas, cssWidth)
+      sizeCanvas(glowCanvas, cssWidth)
+      sizeCanvas(glintCanvas, cssWidth)
+      paintLayer('glow', glowCanvas, glowCtx!, s.glow, cssWidth, drawGlow)
+
+      if (first && !reduced) {
+        linesCanvas.width = Math.round(cssWidth * s.lines)
+        linesCanvas.height = Math.round(mapHeight * s.lines)
+        drawn = new Float32Array(chains.length)
+        spanFrom = new Float32Array(chains.length)
+        spanTo = new Float32Array(chains.length)
+        drawInDone = false
+        revealStart = -1
+      } else {
+        paintLayer('lines', linesCanvas, linesCtx!, s.lines, cssWidth, drawLines)
+        drawInDone = true
+        host!.classList.add('is-ready')
+      }
+      glintCanvas.width = Math.round(cssWidth * s.glints)
+      glintCanvas.height = Math.round(mapHeight * s.glints)
+      glints.setChains(chains, peaks)
+      if (first && hasFound('summit')) planted[0] = planted[1] = true
+      updateFlags()
+      applyState()
+    }
+
+    function advanceDrawIn(now: number) {
+      if (revealStart < 0) revealStart = now
+      const reveal = clamp((now - revealStart) / (REVEAL_SECONDS * 1000), 0, 1)
+      const s = scales().lines
+      linesCtx!.setTransform(s, 0, 0, s, -x0 * s, 0)
+      linesCtx!.lineCap = 'butt'
+      linesCtx!.lineJoin = 'round'
+      for (let i = 0; i < chains.length; i++) {
+        const chain = chains[i]
+        const fraction = easeOutCubic(clamp((reveal - chain.delay) / 0.4, 0, 1))
+        spanFrom[i] = drawn[i]
+        spanTo[i] = fraction * chain.len
+        if (spanTo[i] > drawn[i]) drawn[i] = spanTo[i]
+      }
+      const normal = rgba(theme.ink, theme.dark ? 0.2 : 0.16)
+      const strong = rgba(theme.ink, 0.32)
+      strokeClass(linesCtx!, false, 1, normal, spanFrom, spanTo)
+      strokeClass(linesCtx!, true, 1.3, strong, spanFrom, spanTo)
+      if (reveal >= 1) {
+        drawInDone = true
+        const cssWidth = host!.clientWidth - x0
+        paintLayer('lines', linesCanvas, linesCtx!, s, cssWidth, drawLines)
+        host!.classList.add('is-ready')
+      }
+    }
+
+    function loop(now: number) {
       raf = 0
-      if (disposed || still || !visible || document.hidden) return
+      if (!visible || document.hidden || reduced || !built) return
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0
       last = now
-      elapsed += dt
-      render(dt)
+      if (!drawInDone) advanceDrawIn(now)
+      const start = debug ? performance.now() : 0
+      const s = scales().glints
+      glintCtx!.setTransform(s, 0, 0, s, -x0 * s, 0)
+      const reveal = drawInDone ? 1 : clamp((now - revealStart) / (REVEAL_SECONDS * 1000), 0, 1)
+      glints.frame(glintCtx!, dt, clamp((reveal - 0.7) / 0.3, 0, 1), focus, pointed)
+      if (debug) {
+        frameMs += performance.now() - start
+        frameCount++
+        if (now - reportAt > 2000) {
+          if (frameCount) console.log(`[expbg] glint frame ${(frameMs / frameCount).toFixed(3)} ms over ${frameCount} frames`)
+          frameMs = 0
+          frameCount = 0
+          reportAt = now
+        }
+      }
       raf = requestAnimationFrame(loop)
     }
 
-    const sync = () => {
-      if (still || !visible || document.hidden) {
-        if (raf) cancelAnimationFrame(raf)
-        raf = 0
+    function sync() {
+      const run = visible && !document.hidden && !reduced && built
+      if (run && !raf) {
         last = 0
-        if (still) render(0)
-        return
+        raf = requestAnimationFrame(loop)
+      } else if (!run && raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
       }
-      if (!raf) raf = requestAnimationFrame(loop)
     }
 
-    function requestRedraw() {
-      if (disposed) return
-      if (still) render(0)
+    const scheduleRebuild = () => {
+      window.clearTimeout(rebuildTimer)
+      rebuildTimer = window.setTimeout(() => {
+        build(false)
+        sync()
+      }, REBUILD_DELAY)
     }
-    redrawRef.current = requestRedraw
-
-    build()
-    resize()
 
     const resizeObserver = new ResizeObserver(() => {
-      resize()
-      requestRedraw()
+      if (!built) return
+      if (Math.abs(host.clientWidth - builtWidth) > 1 || host.clientHeight > mapHeight) scheduleRebuild()
     })
     resizeObserver.observe(host)
 
     const intersection = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting)
+      if (visible && !built) build(true)
       sync()
     })
     intersection.observe(host)
@@ -180,64 +305,57 @@ export function ExperienceBackdrop(state: ExperienceBackdropProps) {
     const onVisibility = () => sync()
     document.addEventListener('visibilitychange', onVisibility)
 
-    const onPointerMove = (event: PointerEvent) => {
-      pointerClient = { x: event.clientX, y: event.clientY }
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0) return
-      const box = host.getBoundingClientRect()
-      if (
-        event.clientX >= box.left &&
-        event.clientX <= box.right &&
-        event.clientY >= box.top &&
-        event.clientY <= box.bottom
-      ) {
-        pressed = true
-      }
-    }
-    const onPointerUp = () => {
-      pressed = false
-    }
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerdown', onPointerDown, { passive: true })
-    window.addEventListener('pointerup', onPointerUp, { passive: true })
-    window.addEventListener('pointercancel', onPointerUp, { passive: true })
-
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onMotion = () => {
-      still = motionQuery.matches
-      build()
-      sync()
-    }
-    motionQuery.addEventListener?.('change', onMotion)
-
+    const unsubscribe = store.subscribe(applyState)
     const unwatchTheme = watchTheme(() => {
-      colors = readThemeColors()
-      requestRedraw()
+      theme = readThemeColors()
+      glints.setTheme(theme.dark, theme.ink)
+      if (!built) return
+      const cssWidth = host.clientWidth - x0
+      const s = scales()
+      paintLayer('glow', glowCanvas, glowCtx, s.glow, cssWidth, drawGlow)
+      if (drawInDone) paintLayer('lines', linesCanvas, linesCtx, s.lines, cssWidth, drawLines)
     })
 
-    sync()
+    const onClick = (event: MouseEvent) => {
+      if (!built || !host.clientWidth) return
+      const target = event.target as Element | null
+      if (target?.closest(INTERACTIVE)) return
+      const box = host.getBoundingClientRect()
+      const x = event.clientX - box.left
+      const y = event.clientY - box.top
+      for (let i = 0; i < 2; i++) {
+        if (Math.hypot(x - peaks[i].x, y - peaks[i].y) > PEAK_REACH) continue
+        discover('summit')
+        planted[i] = true
+        updateFlags()
+        return
+      }
+    }
+    window.addEventListener('click', onClick)
+
+    if (reduced) {
+      host.classList.add('is-ready')
+    }
 
     return () => {
-      disposed = true
-      redrawRef.current = null
+      window.clearTimeout(rebuildTimer)
       if (raf) cancelAnimationFrame(raf)
       resizeObserver.disconnect()
       intersection.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('pointerup', onPointerUp)
-      window.removeEventListener('pointercancel', onPointerUp)
-      motionQuery.removeEventListener?.('change', onMotion)
+      window.removeEventListener('click', onClick)
+      unsubscribe()
       unwatchTheme()
-      renderer?.dispose?.()
+      flags.forEach((flag) => flag.remove())
     }
-  }, [])
+  }, [store])
 
   return (
     <div ref={hostRef} className="experience-backdrop" aria-hidden="true">
-      <canvas ref={canvasRef} />
+      <canvas />
+      <canvas className="experience-backdrop-glow" />
+      <canvas />
+      <div className="experience-flags" />
     </div>
   )
-}
+})

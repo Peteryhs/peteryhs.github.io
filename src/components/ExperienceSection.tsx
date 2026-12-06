@@ -1,8 +1,6 @@
 import {
-  useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -15,9 +13,11 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/r
 import { BlurFade } from './BlurFade'
 import { CategoryIcon, type IconKind } from './CategoryIcon'
 import { CompassRose } from './CompassRose'
+import { resumeUrl } from '../content/site'
 import { discover } from '../hooks/secrets'
 import { HeadingGrowth } from './HeadingGrowth'
 import { ExperienceBackdrop } from './experience-backdrops/ExperienceBackdrop'
+import { createBackdropStore } from './experience-backdrops/store'
 
 export type ExperienceId = 'next' | 'watcloud' | 'hacktheridge'
 
@@ -170,16 +170,6 @@ export const experienceItems: ExperienceItem[] = [
     status: 'past',
   },
 ]
-
-function tenureMonths(item: ExperienceItem): number | null {
-  if (!item.start) return null
-  const [sy, sm] = item.start.split('-').map(Number)
-  const now = new Date()
-  const [ey, em] = item.end
-    ? item.end.split('-').map(Number)
-    : [now.getFullYear(), now.getMonth() + 1]
-  return (ey - sy) * 12 + (em - sm)
-}
 
 /** How long a role has run, for the intro timeline badge: "2 mo", "1y 9m". */
 function tenure(item: ExperienceItem): string | null {
@@ -518,12 +508,10 @@ function ExperienceRoleCard({
   item,
   expanded,
   onExpand,
-  onStoryChange,
 }: {
   item: ExperienceItem
   expanded: boolean
   onExpand: () => void
-  onStoryChange?: (storyId: string | null, index: number) => void
 }) {
   const shouldReduceMotion = useReducedMotion()
   const accordionId = useId()
@@ -540,14 +528,6 @@ function ExperienceRoleCard({
     setOpenHighlightId(id)
     if (sheets.some((sheet) => sheet.id === id)) setLastSheetId(id)
   }
-
-  useEffect(() => {
-    if (!expanded) return
-    onStoryChange?.(
-      openHighlightId,
-      highlights.findIndex((highlight) => highlight.id === openHighlightId),
-    )
-  }, [expanded, openHighlightId])
 
   // Re-expanding starts on the first story (its photo is the one the compact card peeks at).
   // Reset during render on expand, never on collapse: re-rendering exiting content strands it.
@@ -799,6 +779,13 @@ function ExperienceRoleCard({
   )
 }
 
+function goToContact(event: MouseEvent<HTMLAnchorElement>) {
+  event.preventDefault()
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById('contact')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  document.getElementById('contact-heading')?.focus({ preventScroll: true })
+}
+
 /** An upcoming role has no story to expand; keep its invitation in a compact row. */
 function UpcomingExperienceBanner({ item }: { item: ExperienceItem }) {
   return (
@@ -811,9 +798,16 @@ function UpcomingExperienceBanner({ item }: { item: ExperienceItem }) {
         {item.focus && <p>{item.focus}</p>}
       </div>
       <span className="experience-upcoming-location">{item.location}</span>
-      <a className="experience-upcoming-contact" href="mailto:contact@mail.peteryhs.com">
-        Get in touch
-      </a>
+      <span className="experience-upcoming-actions">
+        {resumeUrl && (
+          <a className="experience-upcoming-resume" href={resumeUrl} target="_blank" rel="noopener">
+            Résumé
+          </a>
+        )}
+        <a className="experience-upcoming-contact" href="#contact" onClick={goToContact}>
+          Get in touch
+        </a>
+      </span>
     </article>
   )
 }
@@ -947,24 +941,15 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
       )?.id ?? null,
   )
   const [hoveredId, setHoveredId] = useState<ExperienceId | null>(null)
-  const [story, setStory] = useState<{ id: string | null; index: number }>({ id: null, index: -1 })
-  const backdropItems = useMemo(
-    () =>
-      items.map((item) => ({
-        id: item.id,
-        upcoming: item.status === 'upcoming',
-        months: tenureMonths(item),
-      })),
-    [items],
-  )
-  const handleStoryChange = useCallback(
-    (id: string | null, index: number) => setStory({ id, index }),
-    [],
-  )
+  const [backdropStore] = useState(createBackdropStore)
   const [bearing, setBearing] = useState(0)
   const compassRef = useRef<HTMLSpanElement | null>(null)
   const panelRefs = useRef<Partial<Record<ExperienceId, HTMLDivElement | null>>>({})
   const pointedId = hoveredId ?? activeId
+
+  useEffect(() => {
+    backdropStore.set({ activeId, hoveredId })
+  }, [backdropStore, activeId, hoveredId])
 
   useEffect(() => {
     const open = (event: Event) => {
@@ -1114,7 +1099,6 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
                         item={item}
                         expanded={activeId === item.id}
                         onExpand={() => pickRole(item.id)}
-                        onStoryChange={handleStoryChange}
                       />
                     )}
                   </div>
@@ -1129,13 +1113,7 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
 
   return (
     <div className="experience-section-outer">
-      <ExperienceBackdrop
-        items={backdropItems}
-        activeId={activeId}
-        hoveredId={hoveredId}
-        storyId={story.id}
-        storyIndex={story.index}
-      />
+      <ExperienceBackdrop store={backdropStore} />
       {section}
     </div>
   )
