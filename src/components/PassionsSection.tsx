@@ -5,6 +5,7 @@ import { FolderBadges } from './FolderBadges'
 import { CategoryIcon } from './CategoryIcon'
 import { MinecraftMountain } from './MinecraftMountain'
 import { CopyChip } from './CopyChip'
+import { HeadingGrowth } from './HeadingGrowth'
 
 export function scrollToSection(id: string) {
   const el = document.getElementById(id) || document.getElementById('passions')
@@ -213,7 +214,7 @@ export function PassionsSection({ isExpanded = false }: { isExpanded?: boolean }
     <section className="longform-section passions-section hobbies-section-container" id="passions" aria-labelledby="passions-heading">
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="passions-heading" className="longform-heading hobbies-section-heading">
-          Hobbies
+          <HeadingGrowth material="fireflies">Hobbies</HeadingGrowth>
         </h2>
       </BlurFade>
       <HobbiesLayout />

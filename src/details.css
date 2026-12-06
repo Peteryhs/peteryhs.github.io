@@ -277,7 +277,7 @@
   background: var(--ink);
   color: var(--paper);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: 0;
@@ -329,10 +329,6 @@
     translate: calc(-50% + var(--tip-shift, 0px)) 0;
     transition-delay: 0s;
   }
-}
-
-.project-stat-pill.px-tip-host:is(:hover, :focus-visible, [data-open='true']) {
-  border-color: var(--ink);
 }
 
 .project-stat-pill.px-tip-host:focus-visible {
@@ -841,7 +837,7 @@ button.hobbies-ign-badge:focus-visible {
   border-radius: 7px;
   background: none;
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   cursor: pointer;
@@ -936,7 +932,7 @@ button.hobbies-ign-badge:focus-visible {
   flex-direction: column;
   gap: 0.3rem;
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -974,7 +970,7 @@ button.hobbies-ign-badge:focus-visible {
   border: 0;
   background: none;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--muted);
   text-decoration: underline dotted;
   text-underline-offset: 3px;

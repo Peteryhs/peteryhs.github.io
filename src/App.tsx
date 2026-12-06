@@ -7,7 +7,7 @@ import {
   WaterlooCard,
   CompEngFocusCard,
 } from './components/AboutBento'
-import { BlurFade } from './components/BlurFade'
+import { BlurFade, BlurFadeDisabled } from './components/BlurFade'
 import { MagneticCursor } from './components/MagneticCursor'
 import { TopicBlock } from './components/hero/TopicBlock'
 import { ExternalLink, EmailLink } from './components/hero/SocialLink'
@@ -235,7 +235,7 @@ function LongFormSection({ topicId }: { topicId: 'about' | 'projects' | 'passion
           <div className="about-longform-inner">
             <BlurFade delay={0.06} duration={0.5} yOffset={10}>
               <h2 id="about-heading" className="longform-heading">
-                <HeadingGrowth material="snow">About Me</HeadingGrowth>
+                <HeadingGrowth material="flowers">About Me</HeadingGrowth>
               </h2>
             </BlurFade>
             <AboutBentoGrid />
@@ -425,28 +425,30 @@ export default function App() {
         </div>
       </header>
 
-      <div className="longform-content">
-        <div className="longform-container">
-          <LongFormSection topicId="about" />
-          <ExperienceSection />
-          <LongFormSection topicId="projects" />
-          <LongFormSection topicId="passions" />
-          <LongFormSection topicId="contact" />
+      <BlurFadeDisabled>
+        <div className="longform-content">
+          <div className="longform-container">
+            <LongFormSection topicId="about" />
+            <ExperienceSection />
+            <LongFormSection topicId="projects" />
+            <LongFormSection topicId="passions" />
+            <LongFormSection topicId="contact" />
 
-          <footer className="site-footer">
-            <FooterGoose />
-            <div className="site-footer-inner">
-              <p className="site-footer-text">
-                © {new Date().getFullYear()} Peter Shao. All rights reserved.
-              </p>
-              <div className="site-footer-tools">
-                <SecretsTracker />
-                <WebringBadge />
+            <footer className="site-footer">
+              <FooterGoose />
+              <div className="site-footer-inner">
+                <p className="site-footer-text">
+                  © {new Date().getFullYear()} Peter Shao. All rights reserved.
+                </p>
+                <div className="site-footer-tools">
+                  <SecretsTracker />
+                  <WebringBadge />
+                </div>
               </div>
-            </div>
-          </footer>
+            </footer>
+          </div>
         </div>
-      </div>
+      </BlurFadeDisabled>
     </main>
   </BottomBounceEffect>
 </>

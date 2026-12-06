@@ -4,26 +4,27 @@ import {
   EMPTY,
   FLOWER,
   GRAIN,
-  MOSS,
   SOLID,
-  VINE,
+  STEM,
   createSim,
   isAsleep,
-  settleSim,
   setPointer,
+  settleSim,
+  startLap,
   stepSim,
+  traceOutlines,
 } from '../src/components/headingGrowthEngine.ts'
 
-const COLS = 70
-const ROWS = 34
+const COLS = 80
+const ROWS = 40
 
 function letters() {
   // A 30-cell wide, 4-cell tall ledge, plus a hollow block (a counter) to the right.
   const solid = new Uint8Array(COLS * ROWS)
-  for (let r = 14; r < 18; r++) for (let c = 12 + 3; c < 45; c++) solid[r * COLS + c] = 1
-  for (let r = 10; r < 18; r++) {
-    for (let c = 50; c < 60; c++) {
-      const inside = r >= 12 && r < 16 && c >= 52 && c < 58
+  for (let r = 22; r < 26; r++) for (let c = 15; c < 45; c++) solid[r * COLS + c] = 1
+  for (let r = 16; r < 28; r++) {
+    for (let c = 50; c < 66; c++) {
+      const inside = r >= 19 && r < 25 && c >= 54 && c < 62
       if (!inside) solid[r * COLS + c] = 1
     }
   }
@@ -31,92 +32,139 @@ function letters() {
 }
 
 const count = (sim, value) => sim.state.reduce((n, s) => n + (s === value ? 1 : 0), 0)
+const make = (material, seed = 3) => createSim(material, COLS, ROWS, letters(), 14, 30, seed)
 
-test('snow rests on the letters, never deeper than three flakes', () => {
-  const sim = createSim('snow', COLS, ROWS, letters(), 10, 22, 3)
+test('flowers grow only from exposed letter tops and stay out of the letters', () => {
+  const sim = make('flowers')
   settleSim(sim)
   assert.ok(isAsleep(sim))
-  assert.ok(count(sim, GRAIN) > 30)
-  for (let c = 0; c < COLS; c++) assert.notEqual(sim.state[(ROWS - 1) * COLS + c], GRAIN)
-  for (let c = 0; c < COLS; c++) {
-    for (let r = 0; r < ROWS - 1; r++) {
-      if (sim.state[r * COLS + c] !== SOLID || sim.state[(r - 1) * COLS + c] !== GRAIN) continue
-      let depth = 0
-      for (let k = r - 1; k >= 0 && sim.state[k * COLS + c] === GRAIN; k--) depth++
-      assert.ok(depth <= 3, `column ${c} stack is ${depth}`)
-    }
+  const grown = sim.stems.filter((s) => !s.grass && s.cells.length > 0)
+  assert.ok(grown.length > 5 && grown.length <= 22)
+  assert.ok(sim.stems.filter((s) => s.grass && s.cells.length > 0).length <= 30)
+  const firstCols = grown.map((s) => s.cells[0] % COLS).sort((a, b) => a - b)
+  for (let i = 1; i < firstCols.length; i++) assert.ok(firstCols[i] - firstCols[i - 1] >= 3)
+  for (const stem of grown) {
+    const first = stem.cells[0]
+    const c = first % COLS
+    assert.equal(Math.floor(first / COLS) + 1, sim.highest[c], 'stem starts on the column top')
+    assert.ok(stem.cells.length <= 6)
+    for (const cell of stem.cells) assert.equal(sim.state[cell], STEM)
   }
-  for (let i = 0; i < sim.state.length; i++) {
-    if (sim.state[i] === GRAIN) assert.notEqual(sim.state[i + COLS], EMPTY, 'resting flake is supported')
+  assert.equal(count(sim, SOLID), count(createSim('sand', COLS, ROWS, letters(), 14, 30), SOLID))
+  assert.ok(count(sim, FLOWER) > 0)
+})
+
+test('tall stems carry a plus-shaped flower and short ones a bud', () => {
+  const sim = make('flowers', 8)
+  settleSim(sim)
+  for (const stem of sim.stems) {
+    if (!stem.flower) continue
+    assert.equal(stem.flower.bud, stem.cells.length < 4)
+    assert.equal(stem.flower.cells.length, stem.flower.bud ? 1 : 5)
   }
 })
 
-test('snow only falls in columns that hold letters', () => {
-  const sim = createSim('snow', COLS, ROWS, letters(), 10, 22, 3)
-  for (const c of sim.spawnCols) assert.ok(c >= 14 && c <= 60)
+test('hovering drops one petal per flower and it regrows after the pointer leaves', () => {
+  const sim = make('flowers', 8)
+  settleSim(sim)
+  const target = sim.stems.find((s) => s.flower && !s.flower.bud)
+  if (!target) return
+  const centre = target.flower.cells[0]
+  setPointer(sim, { col: centre % COLS, row: Math.floor(centre / COLS) })
+  for (let i = 0; i < 5; i++) stepSim(sim)
+  assert.ok(target.flower.missing >= 0)
+  const missingCell = target.flower.cells[target.flower.missing + 1]
+  assert.equal(sim.state[missingCell], EMPTY)
+  assert.ok(sim.petals.length >= 1)
+  const petalsBefore = sim.petals.length
+  for (let i = 0; i < 20; i++) stepSim(sim)
+  assert.equal(sim.petals.length, petalsBefore, 'one petal per flower per hover')
+  setPointer(sim, null)
+  settleSim(sim)
+  assert.equal(target.flower.missing, -1)
+  assert.equal(sim.petals.length, 0)
+  assert.equal(sim.state[missingCell], FLOWER)
+})
+
+test('outlines trace one closed loop per letter outline and counter', () => {
+  const solid = letters()
+  const state = solid.map((v) => (v ? SOLID : EMPTY))
+  const loops = traceOutlines(state, COLS, ROWS)
+  assert.equal(loops.length, 3)
+  for (const loop of loops) {
+    assert.ok(loop.length >= 20)
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i]
+      const b = loop[(i + 1) % loop.length]
+      assert.equal(state[a], EMPTY)
+      assert.ok(Math.abs((a % COLS) - (b % COLS)) <= 1 && Math.abs(Math.floor(a / COLS) - Math.floor(b / COLS)) <= 1)
+    }
+  }
+})
+
+test('runners do two laps, park, and run again when asked', () => {
+  const sim = make('current')
+  assert.equal(sim.runners.length, 3)
+  settleSim(sim)
+  assert.ok(isAsleep(sim))
+  for (const runner of sim.runners) assert.ok(runner.remaining <= 0)
+  startLap(sim, 0, 1)
+  assert.ok(!isAsleep(sim))
+  const pos = sim.runners[0].pos
+  stepSim(sim)
+  assert.notEqual(sim.runners[0].pos, pos)
+  setPointer(sim, { col: 20, row: 20 })
+  stepSim(sim)
+  for (const runner of sim.runners) assert.ok(runner.remaining > 0)
+})
+
+test('fireflies keep to open cells at a gentle speed and perch on letter tops when settled', () => {
+  const sim = make('fireflies', 5)
+  assert.equal(sim.flies.length, 7)
+  for (let i = 0; i < 600; i++) {
+    stepSim(sim)
+    for (const fly of sim.flies) {
+      assert.notEqual(sim.state[Math.floor(fly.y) * COLS + Math.floor(fly.x)], SOLID)
+      assert.ok(Math.hypot(fly.vx, fly.vy) <= 0.351)
+    }
+  }
+  assert.ok(!isAsleep(sim))
+  settleSim(sim)
+  for (const fly of sim.flies) {
+    const c = Math.floor(fly.x)
+    assert.equal(Math.floor(fly.y) + 1, sim.highest[c])
+  }
 })
 
 test('sand rests on the baseline floor and the floor opens while hovered', () => {
-  const sim = createSim('sand', COLS, ROWS, letters(), 10, 22, 5)
-  assert.equal(sim.baseline, 17)
-  assert.equal(sim.floorRow, 18)
+  const sim = make('sand', 5)
+  assert.equal(sim.baseline, 25)
+  assert.equal(sim.floorRow, 26)
   settleSim(sim)
-  assert.equal(count(sim, GRAIN), 170)
+  assert.equal(count(sim, GRAIN), 90)
   for (let i = 0; i < sim.state.length; i++) {
     if (sim.state[i] !== GRAIN) continue
     assert.ok(Math.floor(i / COLS) <= sim.floorRow)
     if (Math.floor(i / COLS) < sim.floorRow) assert.notEqual(sim.state[i + COLS], EMPTY, 'resting grain is supported')
   }
-  setPointer(sim, { col: 20, row: 18 })
+  setPointer(sim, { col: 30, row: 26 })
   for (let i = 0; i < 200; i++) stepSim(sim)
-  assert.ok(count(sim, GRAIN) < 170)
+  assert.ok(count(sim, GRAIN) < 90)
   setPointer(sim, null)
   settleSim(sim)
   assert.ok(isAsleep(sim))
-})
-
-test('moss only crowns exposed letter tops or hangs from letter feet', () => {
-  const sim = createSim('moss', COLS, ROWS, letters(), 10, 22, 9)
-  settleSim(sim)
-  assert.ok(isAsleep(sim))
-  const moss = count(sim, MOSS) + count(sim, VINE)
-  assert.ok(moss > 0 && moss <= 220)
-  assert.ok(sim.flowers.length <= 5)
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const s = sim.state[r * COLS + c]
-      if (s === MOSS) {
-        assert.ok(sim.highest[c] >= 0 && r < sim.highest[c] && r >= sim.highest[c] - 2, `top moss at ${r},${c}`)
-        for (let k = 0; k < r; k++) assert.notEqual(sim.state[k * COLS + c], SOLID)
-      } else if (s === VINE) {
-        assert.ok(sim.lowest[c] >= 0 && r > sim.lowest[c] && r <= sim.lowest[c] + sim.vineMax[c], `vine at ${r},${c}`)
-      } else if (s === FLOWER) {
-        assert.equal(sim.state[(r + 1) * COLS + c], MOSS)
-      }
-    }
-  }
-  for (let r = 12; r < 16; r++) for (let c = 52; c < 58; c++) assert.equal(sim.state[r * COLS + c], EMPTY)
-})
-
-test('hovering closes flowers and they bloom again after the pointer leaves', () => {
-  const sim = createSim('moss', COLS, ROWS, letters(), 10, 22, 9)
-  settleSim(sim)
-  if (sim.flowers.length === 0) return
-  const flower = sim.flowers[0]
-  setPointer(sim, { col: flower.col, row: flower.row })
-  stepSim(sim)
-  assert.equal(sim.state[flower.row * COLS + flower.col], EMPTY)
-  setPointer(sim, null)
-  for (let i = 0; i < 60; i++) stepSim(sim)
-  assert.equal(sim.state[flower.row * COLS + flower.col], FLOWER)
 })
 
 test('the simulation is deterministic for a seed', () => {
-  for (const material of ['snow', 'sand', 'moss']) {
-    const a = createSim(material, COLS, ROWS, letters(), 10, 22, 4)
-    const b = createSim(material, COLS, ROWS, letters(), 10, 22, 4)
-    settleSim(a)
-    settleSim(b)
+  for (const material of ['flowers', 'current', 'sand', 'fireflies']) {
+    const a = make(material, 4)
+    const b = make(material, 4)
+    for (let i = 0; i < 400; i++) {
+      stepSim(a)
+      stepSim(b)
+    }
     assert.deepEqual(a.state, b.state)
+    assert.deepEqual(a.flies, b.flies)
+    assert.deepEqual(a.runners, b.runners)
   }
 })

@@ -1,7 +1,7 @@
 import type { BackdropFrame } from './types'
 
 /** Keeps art off the text: erase left of the content column, and fade the top and bottom edges. */
-export function applyContentMask(frame: BackdropFrame) {
+export function applyContentMask(frame: BackdropFrame, fade = 90) {
   const { ctx, w, h, contentRight } = frame
   const fadeEnd = contentRight + 140
   ctx.save()
@@ -17,7 +17,7 @@ export function applyContentMask(frame: BackdropFrame) {
     ctx.fillRect(0, 0, Math.min(w, fadeEnd), h)
   }
 
-  const edge = Math.min(90, h / 2)
+  const edge = Math.min(fade, h / 2)
   const top = ctx.createLinearGradient(0, 0, 0, edge)
   top.addColorStop(0, 'rgba(0,0,0,1)')
   top.addColorStop(1, 'rgba(0,0,0,0)')

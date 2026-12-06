@@ -38,9 +38,6 @@ export interface BackdropRenderer {
 /** `requestRedraw` lets a renderer ask for another frame when it is not looping (reduced motion). */
 export type BackdropFactory = (requestRedraw?: () => void) => BackdropRenderer
 
-export const BACKDROP_KINDS = ['contour', 'startrails', 'quilt', 'lighttrails', 'develop', 'none'] as const
-export type BackdropKind = (typeof BACKDROP_KINDS)[number]
-
 export interface BackdropItem {
   id: ExperienceId
   upcoming: boolean

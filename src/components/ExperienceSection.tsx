@@ -18,7 +18,6 @@ import { CompassRose } from './CompassRose'
 import { discover } from '../hooks/secrets'
 import { HeadingGrowth } from './HeadingGrowth'
 import { ExperienceBackdrop } from './experience-backdrops/ExperienceBackdrop'
-import { ExperienceBackdropPicker, useExperienceBackdropKind } from './experience-backdrops/picker'
 
 export type ExperienceId = 'next' | 'watcloud' | 'hacktheridge'
 
@@ -949,7 +948,6 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
   )
   const [hoveredId, setHoveredId] = useState<ExperienceId | null>(null)
   const [story, setStory] = useState<{ id: string | null; index: number }>({ id: null, index: -1 })
-  const [backdropKind, setBackdropKind] = useExperienceBackdropKind()
   const backdropItems = useMemo(
     () =>
       items.map((item) => ({
@@ -1043,7 +1041,7 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
     >
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="experience-heading" className="longform-heading" tabIndex={-1}>
-          <HeadingGrowth material="moss">Experience</HeadingGrowth>
+          <HeadingGrowth material="current">Experience</HeadingGrowth>
         </h2>
       </BlurFade>
 
@@ -1129,12 +1127,9 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
     </section>
   )
 
-  if (backdropKind === null) return section
-
   return (
     <div className="experience-section-outer">
       <ExperienceBackdrop
-        kind={backdropKind}
         items={backdropItems}
         activeId={activeId}
         hoveredId={hoveredId}
@@ -1142,7 +1137,6 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
         storyIndex={story.index}
       />
       {section}
-      <ExperienceBackdropPicker kind={backdropKind} onChange={setBackdropKind} />
     </div>
   )
 }

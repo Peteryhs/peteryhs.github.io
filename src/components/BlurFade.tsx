@@ -1,6 +1,13 @@
 import { motion, useReducedMotion, type Variants } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useRef } from 'react'
+import { createContext, useContext, useRef } from 'react'
+
+const BlurFadeDisabledContext = createContext(false)
+
+/** Inside this provider BlurFade renders its wrapper with no entrance animation. */
+export function BlurFadeDisabled({ children }: { children: ReactNode }) {
+  return <BlurFadeDisabledContext.Provider value>{children}</BlurFadeDisabledContext.Provider>
+}
 
 interface BlurFadeProps {
   children: ReactNode
@@ -30,6 +37,7 @@ export function BlurFade({
 }: BlurFadeProps) {
   const shouldReduceMotion = useReducedMotion()
   const elementRef = useRef<HTMLDivElement>(null)
+  const disabled = useContext(BlurFadeDisabledContext)
 
   const defaultVariants: Variants = {
     hidden: {
@@ -45,6 +53,8 @@ export function BlurFade({
   }
 
   const combinedVariants = variant || defaultVariants
+
+  if (disabled) return <div className={className}>{children}</div>
 
   return (
     <motion.div

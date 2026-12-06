@@ -427,7 +427,7 @@ html.dark .about-card,
 .about-track-stack {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.45;
   color: var(--about-subtle);
 }

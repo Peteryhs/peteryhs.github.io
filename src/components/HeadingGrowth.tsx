@@ -10,6 +10,7 @@ import {
   PAD_TOP,
   setPointer,
   settleSim,
+  startLap,
   stepSim,
   wake,
   type GrowthMaterial,
@@ -18,6 +19,8 @@ import {
 import { readThemeColors, watchTheme } from './themeColors'
 
 const TICK_MS = 1000 / 30
+const LAP_EVERY_MS = 8000
+const SEEDS: Record<GrowthMaterial, number> = { flowers: 11, current: 23, sand: 37, fireflies: 41 }
 
 export function HeadingGrowth({
   material,
@@ -39,6 +42,7 @@ export function HeadingGrowth({
     const ctx = () => canvas.getContext('2d')
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced && material === 'current') return
     const finePointer = window.matchMedia('(pointer: fine)').matches
     let theme = readThemeColors()
     let sim: GrowthSim | null = null
@@ -75,6 +79,21 @@ export function HeadingGrowth({
       if (ticks) paint()
       if (isAsleep(sim)) last = 0
       else raf = requestAnimationFrame(frame)
+    }
+
+    let lapTimer = 0
+    const syncLapTimer = () => {
+      const wanted = material === 'current' && started && onScreen && !reduced
+      if (wanted && !lapTimer) {
+        lapTimer = window.setInterval(() => {
+          if (!sim || sim.runners.length === 0) return
+          startLap(sim, Math.floor(sim.rng() * sim.runners.length), 1)
+          schedule()
+        }, LAP_EVERY_MS)
+      } else if (!wanted && lapTimer) {
+        window.clearInterval(lapTimer)
+        lapTimer = 0
+      }
     }
 
     const schedule = () => {
@@ -117,7 +136,7 @@ export function HeadingGrowth({
         solid,
         Math.floor(PAD_TOP / CELL),
         Math.floor((PAD_TOP + rootRect.height) / CELL),
-        material === 'snow' ? 11 : material === 'sand' ? 23 : 37,
+        SEEDS[material],
       )
       canvas.width = cols
       canvas.height = rows
@@ -133,6 +152,7 @@ export function HeadingGrowth({
     const begin = () => {
       if (started) return
       started = true
+      syncLapTimer()
       void build(reduced)
     }
     if (reduced) begin()
@@ -143,6 +163,7 @@ export function HeadingGrowth({
           onScreen = entry.isIntersecting
           if (entry.intersectionRatio >= 0.6) begin()
         }
+        syncLapTimer()
         if (onScreen) schedule()
       },
       { threshold: [0, 0.6] },
@@ -191,6 +212,7 @@ export function HeadingGrowth({
     return () => {
       disposed = true
       if (raf) cancelAnimationFrame(raf)
+      if (lapTimer) window.clearInterval(lapTimer)
       intersection.disconnect()
       resize?.disconnect()
       document.fonts?.removeEventListener?.('loadingdone', onFontsDone)

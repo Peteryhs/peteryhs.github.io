@@ -1310,12 +1310,12 @@ main {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.56rem;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid var(--line-strong);
   background: color-mix(in srgb, var(--surface-alt) 60%, transparent);
   color: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-family: var(--font-main);
+  font-size: 0.78rem;
   line-height: 1.3;
 }
 
@@ -1453,7 +1453,7 @@ main {
   box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.2;
   text-align: center;
@@ -1540,7 +1540,7 @@ main {
   flex: 0 0 auto;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -1719,7 +1719,7 @@ main {
 .experience-collapsed-period {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
@@ -1941,7 +1941,7 @@ main {
   padding-top: 0.2rem;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.4;
   text-transform: lowercase;
@@ -2034,7 +2034,7 @@ main {
   padding: 0.5rem 0.25rem 0.7rem;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   letter-spacing: 0.015em;
   line-height: 1.3;
   text-align: center;
@@ -2096,7 +2096,7 @@ main {
   .experience-tab {
     min-width: 2.75rem;
     padding-inline: 0.5rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
 
   .experience-collapsed-toggle.has-photo .experience-collapsed-copy {
@@ -2140,7 +2140,7 @@ main {
   .experience-tab {
     min-width: 2.5rem;
     padding-inline: 0.45rem;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
   }
 
   .experience-role-card.is-collapsed {
@@ -2166,7 +2166,7 @@ main {
   }
 
   .experience-collapsed-period {
-    font-size: 0.64rem;
+    font-size: 0.75rem;
   }
 
   .experience-collapsed-photo {
@@ -2218,8 +2218,8 @@ main {
 
 .experience-backdrop {
   position: absolute;
-  top: -3rem;
-  bottom: -3rem;
+  top: -9rem;
+  bottom: -9rem;
   left: 50%;
   z-index: 0;
   width: 100vw;
@@ -2240,47 +2240,6 @@ main {
   }
 }
 
-.experience-backdrop-picker {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0.6rem 0.8rem 0.7rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-}
-
-.experience-backdrop-picker legend {
-  padding: 0 0.3rem;
-  color: var(--muted);
-}
-
-.experience-backdrop-picker label {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  cursor: pointer;
-}
-
-.experience-backdrop-picker input {
-  margin: 0;
-  accent-color: var(--ink);
-}
-
-.experience-backdrop-picker input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 .heading-growth {
   position: relative;
   display: inline-block;
@@ -2289,7 +2248,7 @@ main {
 .heading-growth canvas {
   position: absolute;
   left: -18px;
-  top: -30px;
+  top: -36px;
   display: block;
   pointer-events: none;
   image-rendering: pixelated;
@@ -2338,8 +2297,8 @@ main {
   inset: 0;
   width: 100%;
   height: 100%;
-  mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 72%, transparent 100%);
 }
 
 .interactive-grid-line {
@@ -2466,7 +2425,7 @@ main {
   justify-content: space-between;
   gap: 10px;
   font-family: var(--font-main);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.03em;
   color: var(--muted);
   opacity: 0;
@@ -2578,7 +2537,7 @@ html.dark .flappy-milestone-chip {
     left: calc(-3.5rem + 1rem);
   }
   .truenorth-year-text {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     padding: 0.14rem 0.4rem;
   }
   .truenorth-card,
@@ -2798,13 +2757,14 @@ html.dark .flappy-milestone-chip {
   color: var(--ink) !important;
   letter-spacing: var(--font-letter-spacing, -0.01em);
   margin: 0 0 1.2rem !important;
+  max-width: 68ch;
   flex: 1;
 }
 
 .project-stats-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem 0.6rem;
+  gap: 0.45rem 1.4rem;
   margin-bottom: 1.35rem;
 }
 
@@ -2812,28 +2772,23 @@ html.dark .flappy-milestone-chip {
   display: inline-flex;
   align-items: baseline;
   gap: 0.4rem;
-  background: var(--hover);
-  border: 1.2px solid var(--line);
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   font-family: var(--font-main);
-  transition: border-color 180ms ease, background-color 180ms ease;
-}
-
-.project-card:hover .project-stat-pill {
-  border-color: var(--line-strong);
-  background: var(--hover-active);
 }
 
 .project-stat-value {
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.01em;
 }
 
 .project-stat-label {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--muted);
   font-weight: 500;
 }
@@ -5024,7 +4979,7 @@ html.dark .cmdk-panel {
 
 .cmdk-group {
   padding: 0.7rem 0.75rem 0.3rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -7232,7 +7187,7 @@ html.dark .cmdk-panel {
   .experience-polaroid figcaption {
     min-height: 40px;
     padding-inline: 0;
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     letter-spacing: 0;
     overflow-wrap: anywhere;
   }

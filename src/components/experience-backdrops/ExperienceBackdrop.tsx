@@ -2,29 +2,9 @@ import { useEffect, useRef } from 'react'
 import { readThemeColors, watchTheme, type ThemeColors } from '../themeColors'
 import type { ExperienceId } from '../ExperienceSection'
 import { createContour } from './contour'
-import { createDevelop } from './develop'
-import { createLightTrails } from './lighttrails'
-import { createQuilt } from './quilt'
-import { createStarTrails } from './startrails'
-import type {
-  BackdropAnchor,
-  BackdropFactory,
-  BackdropFrame,
-  BackdropItem,
-  BackdropKind,
-  BackdropRenderer,
-} from './types'
-
-const FACTORIES: Record<Exclude<BackdropKind, 'none'>, BackdropFactory> = {
-  contour: createContour,
-  startrails: createStarTrails,
-  quilt: createQuilt,
-  lighttrails: createLightTrails,
-  develop: createDevelop,
-}
+import type { BackdropAnchor, BackdropFrame, BackdropItem, BackdropRenderer } from './types'
 
 export interface ExperienceBackdropProps {
-  kind: BackdropKind
   items: BackdropItem[]
   activeId: ExperienceId | null
   hoveredId: ExperienceId | null
@@ -32,9 +12,9 @@ export interface ExperienceBackdropProps {
   storyIndex: number
 }
 
-type LiveState = Omit<ExperienceBackdropProps, 'kind'>
+type LiveState = ExperienceBackdropProps
 
-export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) {
+export function ExperienceBackdrop(state: ExperienceBackdropProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const liveRef = useRef<LiveState>(state)
@@ -48,9 +28,10 @@ export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) 
   useEffect(() => {
     const host = hostRef.current
     const canvas = canvasRef.current
-    const factory = kind === 'none' ? null : FACTORIES[kind]
-    const ctx = canvas?.getContext('2d')
-    if (!host || !canvas || !ctx || !factory) return
+    if (!host || !canvas) return
+    if (typeof ResizeObserver === 'undefined' || typeof IntersectionObserver === 'undefined') return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
 
     let renderer: BackdropRenderer | null = null
     let colors: ThemeColors = readThemeColors()
@@ -95,7 +76,7 @@ export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) 
 
     const build = () => {
       renderer?.dispose?.()
-      renderer = factory(requestRedraw)
+      renderer = createContour(requestRedraw)
     }
 
     const resize = () => {
@@ -190,14 +171,11 @@ export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) 
     })
     resizeObserver.observe(host)
 
-    const intersection =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver((entries) => {
-            visible = entries.some((entry) => entry.isIntersecting)
-            sync()
-          })
-    intersection?.observe(host)
+    const intersection = new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting)
+      sync()
+    })
+    intersection.observe(host)
 
     const onVisibility = () => sync()
     document.addEventListener('visibilitychange', onVisibility)
@@ -245,7 +223,7 @@ export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) 
       redrawRef.current = null
       if (raf) cancelAnimationFrame(raf)
       resizeObserver.disconnect()
-      intersection?.disconnect()
+      intersection.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerdown', onPointerDown)
@@ -255,9 +233,7 @@ export function ExperienceBackdrop({ kind, ...state }: ExperienceBackdropProps) 
       unwatchTheme()
       renderer?.dispose?.()
     }
-  }, [kind])
-
-  if (kind === 'none') return null
+  }, [])
 
   return (
     <div ref={hostRef} className="experience-backdrop" aria-hidden="true">
