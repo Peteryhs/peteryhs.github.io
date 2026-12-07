@@ -684,9 +684,9 @@ button.hobbies-ign-badge:focus-visible {
 
 .swap.contact-copy {
   justify-items: center;
-  padding: 0.2rem 0.55rem;
+  padding: 0.24rem 0.72rem;
   border: 1px dashed var(--line-strong);
-  border-radius: 8px;
+  border-radius: 999px;
   font-family: var(--font-main);
   font-size: 0.82rem;
   font-weight: 500;

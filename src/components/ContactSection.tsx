@@ -169,7 +169,7 @@ export function GithubContactCard({ standalone = false }: { standalone?: boolean
       <div className="contact-card-inner">
         {/* Left: Github Brand Title */}
         <div className="contact-brand-wrap">
-          <h3 className="contact-brand-title">Github</h3>
+          <h3 className="contact-brand-title">GitHub</h3>
         </div>
 
         {/* Vertical Divider */}

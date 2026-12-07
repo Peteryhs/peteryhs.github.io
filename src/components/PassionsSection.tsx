@@ -79,10 +79,10 @@ export function PhotographyCard({
       <h3 className="bento-card-title hobbies-card-title"><CategoryIcon kind="photography" className="category-icon-heading" />Photography &amp; Video Production</h3>
       <div className="hobbies-card-paragraphs">
         <p className="passions-body-text hobbies-text-block">
-          When I go places, such as trips, or even just a random walk I have taking photos and capturing those moments.
+          Whether I&rsquo;m on a trip or just out for a random walk, I love taking photos and capturing those moments.
         </p>
         <p className="passions-body-text hobbies-text-block">
-          Over the years I have gained the habit of making an recap video of major outings we go to, and a year video covering everything happened in a year.
+          Over the years I&rsquo;ve picked up the habit of editing recap videos for major outings, plus a year-in-review cut covering everything that happened.
         </p>
       </div>
     </BentoCardWrapper>
@@ -106,10 +106,10 @@ export function MinecraftCard({
       <h3 className="bento-card-title hobbies-card-title"><CategoryIcon kind="minecraft" className="category-icon-heading" />Minecraft</h3>
       <div className="hobbies-card-paragraphs">
         <p className="passions-body-text hobbies-text-block">
-          I am a BIG fan of Minecraft. My play style range from 1.8 PvP (Bedwars main here) to 26.x SMPs.
+          I&rsquo;m a big fan of Minecraft. My play style ranges from 1.8 PvP (Bedwars main here) to 26.x SMPs.
         </p>
         <p className="passions-body-text hobbies-text-block">
-          I also play quite a lot of modded, with my faviorutes in Promience II and Deceasedcraftr. I also have some epxirences with hosting servers for my friends!
+          I also play a lot of modded, with favorites like Prominence II and DeceasedCraft, and I have experience hosting servers for my friends!
         </p>
       </div>
       <div className="hobbies-ign-badge-wrapper">

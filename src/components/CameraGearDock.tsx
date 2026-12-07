@@ -30,96 +30,301 @@ const GEAR_DEVICES: CameraDevice[] = [
   },
 ]
 
-// 1. Simplified Luna Ultra
+interface PixelSpriteSpec {
+  grid: readonly string[]
+  palette: Record<string, string>
+}
+
+interface PixelRun {
+  x: number
+  y: number
+  w: number
+  fill: string
+}
+
+function compileRuns(spec: PixelSpriteSpec): { width: number; height: number; runs: PixelRun[] } {
+  const height = spec.grid.length
+  const width = spec.grid[0]?.length ?? 0
+  const runs: PixelRun[] = []
+
+  for (let y = 0; y < height; y++) {
+    const row = spec.grid[y]
+    let x = 0
+    while (x < row.length) {
+      const ch = row[x]
+      const fill = spec.palette[ch]
+      if (!fill) {
+        x++
+        continue
+      }
+      let w = 1
+      while (x + w < row.length && row[x + w] === ch) {
+        w++
+      }
+      runs.push({ x, y, w, fill })
+      x += w
+    }
+  }
+
+  return { width, height, runs }
+}
+
+function PixelSpriteSvg({
+  compiled,
+  className = '',
+}: {
+  compiled: { width: number; height: number; runs: PixelRun[] }
+  className?: string
+}) {
+  return (
+    <svg
+      className={`gear-vector-svg gear-pixel-svg ${className}`.trim()}
+      viewBox={`0 0 ${compiled.width} ${compiled.height}`}
+      shapeRendering="crispEdges"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {compiled.runs.map((r, i) => (
+        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
+      ))}
+    </svg>
+  )
+}
+
+// 1. Insta360 Luna Ultra (20x34 tall pocket gimbal proportions, warm pastel palette)
+const LUNA_ULTRA_SPRITE = compileRuns({
+  palette: {
+    k: '#30352f', // site warm charcoal-olive ink (--ci-ink)
+    d: '#57524b', // warm umber-charcoal shadow
+    m: '#7a736a', // warm graphite-taupe body
+    s: '#a69e92', // warm stone bevel
+    h: '#d8d0c3', // parchment mist highlight
+    w: '#fff9e9', // site warm cream specular (--ci-paper)
+    g: '#3d565e', // deep muted teal glass
+    c: '#82b5c4', // photography icon dusty teal
+    l: '#c4e0e6', // airy sea-glass glint
+    r: '#ee896f', // photography icon warm coral
+    R: '#f4a88f', // soft peach-coral highlight/rec
+    b: '#95b9cc', // soft muted sky OLED
+    o: '#f5c65c', // site warm honey-gold sunset
+    v: '#5d6b73', // warm slate horizon silhouette
+  },
+  grid: [
+    '....kkkkkkkkkkkk....',
+    '...khhhhhhhhhhhhk...',
+    '..kshddddddddddmsk..',
+    '..ksdgggkrkgggddsk..',
+    '..ksdgwcgdkgwcgddk..',
+    '..ksdglggdkglggddk..',
+    '..kmdgggdddgggddmk..',
+    '...ksmmmmmmmmmmsk...',
+    '........kshk........',
+    '........ksmk........',
+    '.......kshhsk.......',
+    '.......ksmmsk.......',
+    '....kkkkkkkkkkkk....',
+    '...kskRbbbbbbbksk...',
+    '...kskbbbwobbbksk...',
+    '...kskbbboooobksk...',
+    '...kskvvooovvvksk...',
+    '...kskvvvvvvvvksk...',
+    '....ksmmmmmmmmsk....',
+    '......kshmmmhsk.....',
+    '......ksmshhsmk.....',
+    '......ksmmmmmmk.....',
+    '......ksmrrmmmk.....',
+    '......ksmrrmdmk.....',
+    '......ksmmmmdsk.....',
+    '......rsmmmmdmr.....',
+    '......ksmRmmddk.....',
+    '......ksmmmmmmk.....',
+    '......ksmmmmmmk.....',
+    '......ksmmddmmk.....',
+    '......ksmmmmmmk.....',
+    '......kdddddddmk....',
+    '.......kmmmmmmsk....',
+    '........kkkkkkk.....',
+  ],
+})
+
+// 2. Insta360 X5 (18x34 tall 360 camera, cohesive pastel slate & aqua palette)
+const INSTA_X5_SPRITE = compileRuns({
+  palette: {
+    O: '#30352f', // site warm charcoal-olive ink
+    H: '#cbc3b6', // warm parchment rim highlight
+    M: '#7c756c', // warm matte taupe-graphite body
+    D: '#5d574f', // muted warm umber shadow
+    K: '#44403b', // warm dark bezel
+    R: '#d8d0c3', // brushed warm pewter ring
+    G: '#385057', // deep muted teal glass
+    B: '#5d8e9c', // photography dusty teal depth
+    C: '#94c7d1', // soft sea-glass glint & LED
+    W: '#fff9e9', // site warm cream catchlight
+    S: '#5c6a73', // warm slate-teal screen
+    T: '#768891', // soft screen sheen
+    U: '#95a9b3', // light screen reflection
+    A: '#ee896f', // photography icon warm coral shutter
+    E: '#c96f59', // deeper terracotta-coral shade
+    Q: '#ddd5c7', // warm sand-silver menu button
+  },
+  grid: [
+    '...OOOOOOOOOOOO...',
+    '..OHHHHHHHHHHHMO..',
+    '.OHMMMDDRRDDMMMDO.',
+    '.OHMMDRRRRRRDMMDO.',
+    '.OHMDRGGBBBGRDMDO.',
+    '.OHMRGWCGGBGGDMDO.',
+    '.OHMRGCGGGGGGDMDO.',
+    '.OHMRGBGGGGGBDMDO.',
+    '.OHMRGGGGGBCGDMDO.',
+    '.OHMDDGBBBBGDDMDO.',
+    '.OHMMDDDDDDDDMMDO.',
+    '.OHMMMDDDDDDMMMDO.',
+    '.OHMMMMMMMMMMMMDO.',
+    '.OHMKKKKKKKKKKMDO.',
+    '.OHMKUTTSSSSSKMDO.',
+    '.OHMKTTSSSSSSKMDO.',
+    '.OHMKTSSSSSSSKMDOO',
+    '.OHMKSSSSSSTSKMDOH',
+    '.OHMKSSSSSTTSKMDOO',
+    '.OHMKSSSSTTSSKMDO.',
+    '.OHMKSSSTTSSSKMDOO',
+    '.OHMKSSTTSSSUKMDOH',
+    '.OHMKSSSSSSSUKMDOO',
+    '.OHMKSSSSSSSSKMDO.',
+    '.OHMKKKKKKKKKKMDO.',
+    '.OHMKKRKRKRKKKMDO.',
+    '.OHMKKKKKKKKKKMDO.',
+    '.OHMMMMMMMMMMMMDO.',
+    '.OHMKAAKMMKQQKMDO.',
+    '.OHMKEEKMMKRRKMDO.',
+    '.OHMMMMMMMMMMMMDO.',
+    '.OHMMMMCCCCMMMMDO.',
+    '..ODDDDDDDDDDDDO..',
+    '...OOOOOOOOOOOO...',
+  ],
+})
+
+// 3. Sony Alpha 5000 (34x22 flat-top mirrorless camera, warm pastel gunmetal & peach-orange Alpha badge)
+const SONY_A5000_SPRITE = compileRuns({
+  palette: {
+    k: '#30352f', // site warm charcoal-olive ink
+    b: '#736d64', // warm graphite-stone body
+    m: '#8f877d', // warm taupe bevel
+    h: '#c7bfb2', // warm parchment highlight
+    g: '#59544c', // soft textured warm grip
+    t: '#756e65', // grip cross-hatch highlight
+    s: '#cfc7b9', // brushed champagne-pewter ring
+    l: '#f2ece1', // warm ivory-silver shine
+    d: '#45413b', // recessed baffle & groove
+    v: '#486770', // dusty teal optical glass
+    c: '#82b5c4', // photography icon dusty teal coating
+    a: '#b7dce3', // soft sea-glass bounce
+    w: '#fff9e9', // site warm cream specular
+    o: '#f0a068', // warm apricot-amber Alpha badge
+  },
+  grid: [
+    '..................................',
+    '....kkk...........................',
+    '...klslsk..........kkkk...........',
+    '..kshmhmkhhhhkkkkkkllllkkkkkkkkk..',
+    '.khhhhhhhddddhhklllbbbblllkhhhhhk.',
+    '.kmmmmmmdshsmmkllbbbbbbbbllkmmmmk.',
+    'skhgtgtmdbbbbkllbbddddddbbllkoomks',
+    'hkmtgtgmdblbkllbdddssssdddblskbmkh',
+    '.khgtgtmdbbbklbbdsscccvssdbbskbmk.',
+    '.kmtgtgmdbbbksbddswwcvvvsddbskbmk.',
+    '.khgtgtmdbbksbbdhcacvvvvvhdbbskmk.',
+    '.kmtgtgmdbbksbbdhcvvddvvvhdbbskmk.',
+    '.khgtgtmdbbksdddhvvvddvcvhdddskmk.',
+    '.kmtgtgmdbbksdddhvvvvvacvhdddskmk.',
+    '.khgtgtmdbbbksdddhvvcacvhdddskbmk.',
+    '.kmtgtgmdbbbksdddhhvvcvhhdddskbmk.',
+    '.khgtgtmdbdbkssddddhhhhddddllkbmk.',
+    '.kmtgtgmdbhbbkssddddddddddllkbbmk.',
+    '.khgtgtmdbbbbbkssddddddddllkbbbmk.',
+    '.kmggggmdmmmmmmksssddddlllkmmmmmk.',
+    '..kkkkkkkkkkkkkkkkksssskkkkkkkkk..',
+    '...................kkkk...........',
+  ],
+})
+
+// 4. Google Pixel 10 Pro (20x34 pastel Moonstone periwinkle-slate finish)
+const PIXEL_10_PRO_SPRITE = compileRuns({
+  palette: {
+    O: '#30352f', // site warm charcoal-olive ink
+    H: '#fff9e9', // warm cream aluminum highlight
+    M: '#d6dde2', // soft muted silver-moonstone frame
+    m: '#a8b3bc', // soft moonstone frame shadow
+    B: '#a2b2be', // pastel Moonstone dusty slate-blue glass back
+    b: '#b9c7d1', // airy Moonstone diagonal glass sheen
+    S: '#8797a4', // soft under-bar cast shadow
+    R: '#ebf0f3', // diamond-cut metallic rim highlight
+    r: '#aeb9c2', // camera rim shadow
+    A: '#92a2af', // Moonstone body-matched right visor accent
+    V: '#3f454a', // warm dark slate glass visor
+    v: '#575f66', // visor sheen
+    L: '#2e3338', // lens aperture
+    C: '#82b5c4', // photography icon dusty teal reflection
+    W: '#fff9e9', // warm cream specular
+    P: '#69747e', // periscope squircle bezel
+    F: '#f5cc70', // site warm honey flash dot
+    T: '#5d666e', // temperature sensor dot
+    G: '#cad4dc', // subtle Moonstone metallic G
+    g: '#e7edf0', // top-left G sheen
+  },
+  grid: [
+    '..OOOOOOOOOOOOOOOO..',
+    '.OHHHHHHHHHHHHHHHMO.',
+    'OHMBBbbBBBBBBBBBBMmO',
+    'OMBBbbBBBBBBBBBBBBmO',
+    'OMBRRRRRRRRRRRRRRBmO',
+    'OMRRVvvvvvvvvVAAArmO',
+    'OMRVvWCvWCvPWPvFArmO',
+    'OMRVvCLvCLvPLPvTArmO',
+    'OMRRVVVVVVVVVVAAArmO',
+    'OMBRrrrrrrrrrrrrrBmO',
+    'OMBSSSSSSSSSSSSSSBmO',
+    'OMBBBBBBBBBBBBbbBBmO',
+    'OMBBBBBBBBBBBbbBBBmO',
+    'OMBBBBBBBBBBbbBBBBmO',
+    'OMBBBBBBBBBbbBBBBBmO',
+    'OMBBBBBBBBbbBBBBBBmO',
+    'OMBBBBBBgGGGBBBBBBmO',
+    'OMBBBBBgBBBBBBBBBBmO',
+    'OMBBBBBGBBGGGBBBBBmO',
+    'OMBBBBBGBBBBGBBBBBmO',
+    'OMBBBBBBGGGGBBBBBBmO',
+    'OMBBBBbbBBBBBBBBBBmO',
+    'OMBBBbbBBBBBBBBBBBmO',
+    'OMBBbbBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBBmO',
+    'OMBBBBBBBBBBBBBBBSmO',
+    'OMBBBBBBBBBBBBBBSSmO',
+    'OMmmmmmmmmmmmmmmmmmO',
+    '.OmmmmmmmmmmmmmmmmO.',
+    '..OOOOOOOOOOOOOOOO..',
+  ],
+})
+
 export function LunaUltraVector({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      className={`gear-vector-svg ${className}`}
-      viewBox="0 0 68 42"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <g stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M13 8.5h42c4.1 0 7.4 3.3 7.4 7.4v10.2c0 4.1-3.3 7.4-7.4 7.4H13c-4.1 0-7.4-3.3-7.4-7.4V15.9c0-4.1 3.3-7.4 7.4-7.4Z" />
-        <circle cx="22.5" cy="21" r="7.8" />
-        <circle cx="45.5" cy="21" r="7.8" />
-        <circle cx="22.5" cy="21" r="3.1" opacity="0.7" />
-        <circle cx="45.5" cy="21" r="3.1" opacity="0.7" />
-      </g>
-    </svg>
-  )
+  return <PixelSpriteSvg compiled={LUNA_ULTRA_SPRITE} className={className} />
 }
 
-// 2. Simplified Insta360 X5
 export function InstaX5Vector({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      className={`gear-vector-svg ${className}`}
-      viewBox="0 0 46 72"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      stroke="currentColor"
-      strokeWidth="1.45"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="8.5" y="3.5" width="29" height="65" rx="10.5" />
-      <circle cx="23" cy="16" r="9.5" />
-      <circle cx="23" cy="16" r="6.1" opacity="0.78" />
-      <path d="M15.8 14.2c0-2.8 1.4-5.1 3.5-6.2" opacity="0.5" />
-      <rect x="15" y="31" width="16" height="20" rx="2.8" />
-      <path d="M20 60.8h6" opacity="0.85" />
-    </svg>
-  )
+  return <PixelSpriteSvg compiled={INSTA_X5_SPRITE} className={className} />
 }
 
-// 3. Simplified Sony Alpha 5000
 export function SonyA5000Vector({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      className={`gear-vector-svg ${className}`}
-      viewBox="0 0 68 50"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="9.5" y="2" width="10" height="4" rx="1.2" />
-      <path d="M8 8h15.5L27 4h20l3.5 4H60c2.8 0 5 2.2 5 5v27c0 2.7-2.2 5-5 5H8c-2.7 0-5-2.3-5-5V13c0-2.8 2.2-5 5-5Z" />
-      <circle cx="37" cy="26" r="15" />
-      <circle cx="37" cy="26" r="10" />
-      <circle cx="37" cy="26" r="4.8" opacity="0.65" />
-      <path d="M53 14.5h5" opacity="0.5" />
-    </svg>
-  )
+  return <PixelSpriteSvg compiled={SONY_A5000_SPRITE} className={className} />
 }
 
-// 4. Simplified Pixel 10 Pro
 export function PixelProVector({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      className={`gear-vector-svg ${className}`}
-      viewBox="0 0 40 68"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="5" y="4" width="30" height="60" rx="7" />
-      <rect x="8.5" y="12.5" width="23" height="9.5" rx="4.8" />
-      <circle cx="14.5" cy="17.2" r="1.5" />
-      <circle cx="20" cy="17.2" r="1.5" />
-      <circle cx="25.5" cy="17.2" r="1.5" />
-    </svg>
-  )
+  return <PixelSpriteSvg compiled={PIXEL_10_PRO_SPRITE} className={className} />
 }
 
 // Dynamic Icon Switcher

@@ -1505,7 +1505,6 @@ main {
 
 .experience-upcoming-banner:hover {
   border-color: var(--ink);
-  background: var(--surface-alt);
 }
 
 .experience-upcoming-banner .category-icon-heading {
@@ -1613,6 +1612,12 @@ main {
   .experience-upcoming-banner {
     grid-template-columns: 28px minmax(0, 1fr);
     padding: 1rem;
+  }
+
+  .experience-upcoming-banner .category-icon-heading {
+    grid-row: 1;
+    align-self: start;
+    margin-top: 0.15rem;
   }
 
   .experience-upcoming-location {
@@ -3723,26 +3728,44 @@ html.dark .gear-device-item.is-active,
 
 .gear-vector-box {
   width: 100%;
-  height: 72px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--ink);
-  opacity: 0.88;
+  opacity: 0.96;
   transition: opacity 180ms ease, transform 180ms ease, color 180ms ease;
 }
 
 .gear-device-item:hover .gear-vector-box {
   opacity: 1;
   color: var(--ink);
-  transform: scale(1.04);
+  transform: scale(1.06);
 }
 
 .gear-vector-svg {
   height: 100%;
-  max-height: 68px;
+  max-height: 70px;
   width: auto;
   max-width: 100%;
+}
+
+.gear-pixel-svg {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 2px 3px rgba(18, 19, 23, 0.14));
+}
+
+html.dark .gear-pixel-svg,
+:root.dark .gear-pixel-svg {
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .gear-pixel-svg,
+  :root:not(.light) .gear-pixel-svg {
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+  }
 }
 
 .gear-device-label {
@@ -7150,7 +7173,8 @@ html.dark ::selection { background: rgba(232, 190, 120, 0.3); }
 .project-card-description, .project-card-tagline, .cs-step p, .case-note p { text-wrap: pretty; }
 
 /* Numbers don't jitter as counters tick or stars load. */
-.project-stat-value, .project-star-count, .case-stars, .case-eyebrow { font-variant-numeric: tabular-nums; }
+.project-stat-value, .project-star-count, .case-stars, .case-eyebrow, .contact-clock-time { font-variant-numeric: tabular-nums; }
+.project-card-description, .passions-body-text, .about-lead { text-wrap: pretty; }
 
 /* Anchor jumps and focused headings clear the fixed pills. */
 .case-page [id], .case-section { scroll-margin-top: 5.5rem; }

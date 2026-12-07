@@ -192,13 +192,15 @@ export function ProjectCard({
             )}
           </div>
 
-          {/* GitHub Stars (Muted GitHub style) */}
-          <a className="project-card-star-count-wrap" href={`${project.links.github}/stargazers`}
-            target="_blank" rel="noopener noreferrer" title={starLabel} aria-label={starLabel}
-            aria-busy={stars.status === 'loading'}>
-            <StarIcon />
-            <span className="project-star-count">{stars.count === null ? stars.status === 'loading' ? '…' : '—' : formatStars(stars.count)}</span>
-          </a>
+          {/* GitHub Stars (Muted GitHub style; hidden when unavailable to avoid dead placeholder dashes) */}
+          {(stars.count !== null || stars.status === 'loading') && (
+            <a className="project-card-star-count-wrap" href={`${project.links.github}/stargazers`}
+              target="_blank" rel="noopener noreferrer" title={starLabel} aria-label={starLabel}
+              aria-busy={stars.status === 'loading'}>
+              <StarIcon />
+              <span className="project-star-count">{stars.count === null ? '…' : formatStars(stars.count)}</span>
+            </a>
+          )}
         </div>
 
         {/* Narrative Description */}
