@@ -1,5 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import {
+  BUCKET_COLS,
+  BUCKET_ROWS,
+  bucketPose,
   buildGlyphMask,
   CELL,
   createSim,
@@ -13,11 +16,47 @@ import {
   startLap,
   stepSim,
   wake,
+  type BucketPose,
   type GrowthMaterial,
   type GrowthSim,
 } from './headingGrowthEngine'
 import { discover } from '../hooks/secrets'
 import { readThemeColors, watchTheme } from './themeColors'
+
+/** Classic 16x16 Minecraft iron/water bucket texture, tilted smoothly via CSS when pouring. */
+function MinecraftBucket() {
+  return (
+    <svg className="heading-growth-bucket-svg" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      {/* Dark outer rim & tapered iron pail outline */}
+      <path
+        className="bucket-outline"
+        d="M4 1h8v1h2v3h-1v4h-1v3h-1v2H5v-2H4V9H3V5H2V2h2V1z"
+      />
+      {/* Rim highlight */}
+      <path className="bucket-rim" d="M4 2h8v1h1v2h-1v1H4V5H3V3h1V2z" />
+      {/* Empty hollow interior (hidden when full/tipped) */}
+      <g className="bucket-empty-mouth">
+        <path fill="#2d3036" d="M4 3h8v1H4z" />
+        <path fill="#43474f" d="M5 4h6v1H5z" />
+      </g>
+      {/* Multi-tone Minecraft water filling the oval mouth */}
+      <g className="bucket-water-mouth">
+        <path fill="#2558d4" d="M4 3h8v1H4z" />
+        <path fill="#3370eb" d="M5 3h5v1H5zM4 4h8v1H4z" />
+        <path fill="#5698f8" d="M6 3h3v1H6zM5 4h5v1H5z" />
+        <rect fill="#9fd0ff" x="6" y="4" width="2" height="1" />
+      </g>
+      {/* Front rim lip */}
+      <path className="bucket-rim-front" d="M4 5h8v1H4z" />
+      {/* Tapered iron body */}
+      <path className="bucket-iron-mid" d="M4 6h8v3h-1v3h-1v1H6v-1H5V9H4V6z" />
+      {/* Bright left specular highlight */}
+      <path className="bucket-iron-light" d="M4 6h2v3H5v2H4V6zm1 3h1v3H5V9z" />
+      {/* Shaded right iron */}
+      <path className="bucket-iron-shade" d="M10 6h2v3h-1v3h-1v1H9v-1h1V6z" />
+    </svg>
+  )
+}
 
 const TICK_MS = 1000 / 30
 const LAP_EVERY_MS = 8000
@@ -33,6 +72,7 @@ export function HeadingGrowth({
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const textRef = useRef<HTMLSpanElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const bucketRef = useRef<HTMLSpanElement | null>(null)
 
   useEffect(() => {
     const root = rootRef.current
@@ -57,11 +97,28 @@ export function HeadingGrowth({
     let last = 0
     let acc = 0
 
+    let lastPose: BucketPose | null = null
+    const syncBucket = () => {
+      const el = bucketRef.current
+      if (!el || !sim || !sim.bucket) return
+      const pose = bucketPose(sim)
+      if (pose !== lastPose) {
+        lastPose = pose
+        el.dataset.pose = pose
+      }
+      el.style.left = `${sim.bucket.col0 * CELL - PAD_SIDE}px`
+      el.style.top = `${sim.bucket.row0 * CELL - padTop(material)}px`
+      el.style.width = `${BUCKET_COLS * CELL}px`
+      el.style.height = `${BUCKET_ROWS * CELL}px`
+      el.style.opacity = '1'
+    }
+
     const paint = () => {
       const target = ctx()
       if (!sim || !image || !pixels || !target) return
       paintSim(sim, pixels, theme)
       target.putImageData(image, 0, 0)
+      syncBucket()
     }
 
     const frame = (now: number) => {
@@ -275,6 +332,11 @@ export function HeadingGrowth({
         {children}
       </span>
       <canvas ref={canvasRef} aria-hidden="true" />
+      {material === 'water' && (
+        <span ref={bucketRef} className="heading-growth-bucket" data-pose="upright" aria-hidden="true">
+          <MinecraftBucket />
+        </span>
+      )}
     </span>
   )
 }

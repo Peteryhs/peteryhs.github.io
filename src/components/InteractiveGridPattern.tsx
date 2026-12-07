@@ -92,7 +92,7 @@ export function InteractiveGridPattern({
   const [best, setBest] = useState<number>(readBest)
   const bestRef = useRef<number>(best)
   const [floatingStamps, setFloatingStamps] = useState<FloatingStamp[]>([])
-  const [inView, setInView] = useState(true)
+  const [inView, setInView] = useState(false)
 
   const runtimeRef = useRef<TapestryRuntime>(createTapestryRuntime())
   const flightRef = useRef<AmbientFlight | null>(null)
@@ -214,7 +214,7 @@ export function InteractiveGridPattern({
     if (!el) return
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { threshold: 0.05 }
+      { threshold: 0.01, rootMargin: '120px' }
     )
     io.observe(el)
     return () => io.disconnect()
@@ -307,7 +307,7 @@ export function InteractiveGridPattern({
     const pixelCanvas = document.createElement('canvas')
 
     const { w, h } = sizeRef.current
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     // Cache full-bleed weather, then update only the bird's lane between weather
     // frames. The browser composites one sharp surface, not several large layers.
     const activeArea = lane ? {
@@ -436,6 +436,10 @@ export function InteractiveGridPattern({
     let prevTime = 0
 
     const tick = (now: number) => {
+      if (document.hidden) {
+        frame = 0
+        return
+      }
       const dt = prevTime ? Math.min((now - prevTime) / 1000, 0.05) : 0
       prevTime = now
 
@@ -470,7 +474,7 @@ export function InteractiveGridPattern({
       }
 
       if (curMode === 'tapestry' || !activeLane) {
-        paintWeather(now)
+        if (now - lastWeatherPaint >= 1000 / 20) paintWeather(now)
       } else if (curMode === 'morphing' && gameCtx && gameBloomCtx && gameCanvas) {
         const morph = morphRef.current
         if (!morph) {
@@ -561,13 +565,27 @@ export function InteractiveGridPattern({
       }
 
       if (curMode !== 'tapestry') paintGameAura()
-      presentScene()
+      if (weatherDirty || curMode !== 'tapestry') presentScene()
       frame = window.requestAnimationFrame(tick)
     }
 
-    frame = window.requestAnimationFrame(tick)
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (frame) {
+          window.cancelAnimationFrame(frame)
+          frame = 0
+        }
+        prevTime = 0
+      } else if (!frame) {
+        frame = window.requestAnimationFrame(tick)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!document.hidden) frame = window.requestAnimationFrame(tick)
+
     return () => {
-      window.cancelAnimationFrame(frame)
+      if (frame) window.cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', onVisibility)
       themeObserver.disconnect()
     }
   }, [size, lane, inView, mode, weather, shouldReduceMotion, isDissolving, syncMode, clearTimers, dissolveBackToWeather])

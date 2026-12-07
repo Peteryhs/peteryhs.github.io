@@ -113,7 +113,7 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
     const nodeMap = new Map<string, Node>()
 
     const buildTree = () => {
-      const dpr = window.devicePixelRatio || 1
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       width = canvas.clientWidth || window.innerWidth
       height = canvas.clientHeight || window.innerHeight
 
@@ -235,40 +235,43 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
 
       ctx.clearRect(0, 0, width, height)
       const { r, g, b } = rgbaRef.current
+      const rgbStr = `rgb(${r}, ${g}, ${b})`
 
-      // 1. Draw Network Edges (Subtle Vector Branching Traces - 1.25x scale)
+      // 1. Draw Network Edges (batched into a single stroke)
       ctx.lineWidth = 1.5
+      ctx.strokeStyle = rgbStr
+      ctx.globalAlpha = 0.13
+      ctx.beginPath()
       edges.forEach((edge) => {
-        ctx.beginPath()
         ctx.moveTo(edge.p0[0], edge.p0[1])
         ctx.bezierCurveTo(edge.p1[0], edge.p1[1], edge.p2[0], edge.p2[1], edge.p3[0], edge.p3[1])
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.13)`
-        ctx.stroke()
       })
+      ctx.stroke()
 
-      // 2. Draw Junction Nodes (1.25x larger)
+      // 2. Draw Junction Nodes (batched rings and cores)
+      ctx.lineWidth = 1.2
+      ctx.globalAlpha = 0.22
+      ctx.beginPath()
       nodes.forEach((node) => {
-        const isRoot = node.tier === 0
-        const isHub = node.tier === 1
-        const isTool = node.tier === 2
-
-        const baseR = isRoot ? 5.8 : isHub ? 5.0 : isTool ? 4.4 : 3.2
-
-        // Outer ring
-        ctx.beginPath()
-        ctx.arc(node.x, node.y, baseR + 2.5, 0, Math.PI * 2)
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.22)`
-        ctx.lineWidth = 1.2
-        ctx.stroke()
-
-        // Inner solid core
-        ctx.beginPath()
-        ctx.arc(node.x, node.y, baseR, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.65)`
-        ctx.fill()
+        const baseR = node.tier === 0 ? 5.8 : node.tier === 1 ? 5.0 : node.tier === 2 ? 4.4 : 3.2
+        const ringR = baseR + 2.5
+        ctx.moveTo(node.x + ringR, node.y)
+        ctx.arc(node.x, node.y, ringR, 0, Math.PI * 2)
       })
+      ctx.stroke()
 
-      // 3. Update & Draw Ripples at Junctions (1.25x larger)
+      ctx.fillStyle = rgbStr
+      ctx.globalAlpha = 0.65
+      ctx.beginPath()
+      nodes.forEach((node) => {
+        const baseR = node.tier === 0 ? 5.8 : node.tier === 1 ? 5.0 : node.tier === 2 ? 4.4 : 3.2
+        ctx.moveTo(node.x + baseR, node.y)
+        ctx.arc(node.x, node.y, baseR, 0, Math.PI * 2)
+      })
+      ctx.fill()
+
+      // 3. Update & Draw Ripples at Junctions
+      ctx.lineWidth = 1.2
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rip = ripples[i]
         rip.r += 0.5
@@ -277,14 +280,13 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
           ripples.splice(i, 1)
           continue
         }
+        ctx.globalAlpha = rip.alpha
         ctx.beginPath()
         ctx.arc(rip.x, rip.y, rip.r, 0, Math.PI * 2)
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${rip.alpha})`
-        ctx.lineWidth = 1.2
         ctx.stroke()
       }
 
-      // 4. Update & Draw Routing Pulses (Data Packets - 1.25x scale)
+      // 4. Update & Draw Routing Pulses
       pulses.forEach((pulse) => {
         pulse.t += pulse.speed
         const edge = edges[pulse.edgeIndex]
@@ -292,7 +294,6 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
         if (!edge) return
 
         if (pulse.t >= 1) {
-          // Reached end of current edge -> spawn ripple at target node
           if (ripples.length < 20 && Math.random() > 0.4) {
             ripples.push({
               x: edge.to.x,
@@ -303,7 +304,6 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
             })
           }
 
-          // Choose next edge from the target node's children, or reset to a root edge
           const candidateEdgeIndices: number[] = []
           edges.forEach((e, idx) => {
             if (e.from.id === edge.to.id) {
@@ -315,7 +315,6 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
             pulse.edgeIndex = candidateEdgeIndices[Math.floor(Math.random() * candidateEdgeIndices.length)]
             pulse.t = 0
           } else {
-            // Reached leaf node -> reset to Tier 0 / Tier 1 root
             const rootIndices: number[] = []
             edges.forEach((e, idx) => {
               if (e.from.tier === 0 || e.from.tier === 1) {
@@ -328,7 +327,6 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
           }
         }
 
-        // Draw light trail along the bezier curve
         const segments = 10
         for (let s = 0; s < segments; s++) {
           const segT = pulse.t - (s / segments) * pulse.trailLength
@@ -338,24 +336,22 @@ export function AgenticRoutingTree({ isActive }: AgenticRoutingTreeProps) {
 
           const pStart = cubicBezier(edge.p0, edge.p1, edge.p2, edge.p3, segT)
           const pEnd = cubicBezier(edge.p0, edge.p1, edge.p2, edge.p3, nextT)
-          const segAlpha = pulse.alpha * (1 - s / segments) * 0.65
-
+          ctx.globalAlpha = pulse.alpha * (1 - s / segments) * 0.65
+          ctx.lineWidth = pulse.size * (1 - (s / segments) * 0.5)
           ctx.beginPath()
           ctx.moveTo(pStart[0], pStart[1])
           ctx.lineTo(pEnd[0], pEnd[1])
-          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${segAlpha})`
-          ctx.lineWidth = pulse.size * (1 - (s / segments) * 0.5)
           ctx.stroke()
         }
 
-        // Draw pulse head
         const headPt = cubicBezier(edge.p0, edge.p1, edge.p2, edge.p3, pulse.t)
+        ctx.globalAlpha = pulse.alpha
         ctx.beginPath()
         ctx.arc(headPt[0], headPt[1], pulse.size, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${pulse.alpha})`
         ctx.fill()
       })
 
+      ctx.globalAlpha = 1
       raf = requestAnimationFrame(animate)
     }
 

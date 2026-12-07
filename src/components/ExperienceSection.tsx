@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { BlurFade } from './BlurFade'
 import { CategoryIcon, type IconKind } from './CategoryIcon'
@@ -146,7 +147,11 @@ export const experienceItems: ExperienceItem[] = [
         bullet:
           'Architected the event web stack: landing page, backend SMTP mail, and DNS/domain infrastructure.',
         result: { value: '1 stack', label: 'site, mail, DNS' },
-        photo: { caption: 'launch day' },
+        photo: {
+          caption: 'website',
+          src: '/experience/htr-site.png',
+          alt: 'Hack the Ridge 2025 event website landing page',
+        },
       },
       {
         id: 'brand-growth',
@@ -157,9 +162,18 @@ export const experienceItems: ExperienceItem[] = [
         bullet:
           'Contributed to 2× registration growth by modernizing the web platform and visual identity.',
         result: { value: '2×', label: 'registrations' },
-        photo: { caption: 'the brand' },
+        photo: {
+          caption: 'judging',
+          src: '/experience/htr-team.jpg',
+          alt: 'Hack the Ridge project judging around a table with laptops',
+        },
       },
     ],
+    photo: {
+      caption: 'workshops',
+      src: '/experience/htr-group.jpg',
+      alt: 'Hack the Ridge workshop group photo on stage',
+    },
     tags: ['Web Development', 'Brand Design', 'SMTP', 'DNS'],
     tagTerms: {
       'Web Development': ['software development', 'web stack', 'web platform'],
@@ -356,25 +370,74 @@ interface PolaroidSheet {
 }
 
 function photoSheets(item: ExperienceItem): PolaroidSheet[] {
+  const sheets: PolaroidSheet[] = []
   if (item.highlights?.length) {
-    return item.highlights.flatMap((highlight) =>
-      highlight.photo.src
-        ? [
-            {
-              id: highlight.id,
-              src: highlight.photo.src,
-              photo: highlight.photo,
-              title: highlight.title,
-            },
-          ]
-        : [],
-    )
+    for (const highlight of item.highlights) {
+      if (highlight.photo.src) {
+        sheets.push({
+          id: highlight.id,
+          src: highlight.photo.src,
+          photo: highlight.photo,
+          title: highlight.title,
+        })
+      }
+    }
   }
-  return item.photo?.src ? [{ id: `${item.id}-photo`, src: item.photo.src, photo: item.photo }] : []
+  if (item.photo?.src) {
+    sheets.push({ id: `${item.id}-photo`, src: item.photo.src, photo: item.photo })
+  }
+  return sheets
 }
 
-const SHEET_STEP = 0.39
-const STACK_HEIGHT = [300, 400, 500]
+const STACK_HEIGHT = [180, 285, 390]
+
+function PhotoLightbox({ sheet, onClose }: { sheet: PolaroidSheet; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const html = document.documentElement
+    const prev = html.style.overflow
+    html.style.overflow = 'hidden'
+    closeRef.current?.focus({ preventScroll: true })
+    return () => {
+      html.style.overflow = prev
+    }
+  }, [])
+
+  return createPortal(
+    <div
+      className="cs-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={sheet.photo.alt ?? sheet.photo.caption}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          onClose()
+        }
+      }}
+    >
+      <button ref={closeRef} type="button" className="cs-lightbox-close" onClick={onClose} aria-label="Close image">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+      <div className="cs-lightbox-scroll" onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <img
+          src={sheet.src}
+          alt={sheet.photo.alt ?? sheet.photo.caption}
+          className="cs-lightbox-img"
+        />
+      </div>
+      {sheet.photo.caption && <p className="cs-lightbox-caption">{sheet.photo.caption}</p>}
+    </div>,
+    document.body,
+  )
+}
 
 function PolaroidStack({
   item,
@@ -388,6 +451,7 @@ function PolaroidStack({
   onSelect: (id: string) => void
 }) {
   const shouldReduceMotion = useReducedMotion()
+  const [lightboxSheet, setLightboxSheet] = useState<PolaroidSheet | null>(null)
   const count = sheets.length
   if (!count) return null
 
@@ -397,72 +461,83 @@ function PolaroidStack({
     sheets.findIndex((sheet) => sheet.id === activeId),
   )
   const backIndices = sheets.map((_, i) => i).filter((i) => i !== activeIndex)
-  const slotTop = (slot: number) => `${(slot * SHEET_STEP * 100) / (1 + SHEET_STEP * (count - 1))}%`
+  const slotTop = (slot: number) => `${slot * 105}px`
 
   return (
-    <motion.div
-      className={`experience-polaroid-stack ${count < 3 ? 'is-compact' : ''}`}
-      style={{ '--sheets': count, '--stack-height': `${stackHeight}px` } as CSSProperties}
-      data-sheets={count}
-      initial="rest"
-      animate="rest"
-      whileHover={shouldReduceMotion ? 'rest' : 'hover'}
-      aria-label={`${item.org} photo collection`}
-      variants={riseVariants}
-    >
-      {sheets.map((sheet, index) => {
-        const isActive = index === activeIndex
-        const slot = isActive ? count - 1 : backIndices.indexOf(index)
-        const shifted = !isActive && slot % 2 === 1
-        const rotation = isActive ? -2 : shifted ? 3 : -6
-        const custom = {
-          top: slotTop(slot),
-          x: shifted ? 10 : -6,
-          hoverX: shifted ? 15 : -10,
-          rotation,
-          hoverRotation: rotation + (isActive ? 0 : shifted ? 1 : -1),
-        }
-        const frame = (
-          <div className="experience-photo-frame">
-            <img src={sheet.src} alt={sheet.photo.alt ?? sheet.photo.caption} draggable={false} />
-          </div>
-        )
+    <>
+      <motion.div
+        className={`experience-polaroid-stack ${count < 3 ? 'is-compact' : ''}`}
+        style={{ '--sheets': count, '--stack-height': `${stackHeight}px` } as CSSProperties}
+        data-sheets={count}
+        initial="rest"
+        animate="rest"
+        whileHover={shouldReduceMotion ? 'rest' : 'hover'}
+        aria-label={`${item.org} photo collection`}
+        variants={riseVariants}
+      >
+        {sheets.map((sheet, index) => {
+          const isActive = index === activeIndex
+          const slot = isActive ? count - 1 : backIndices.indexOf(index)
+          const shifted = !isActive && slot % 2 === 1
+          const rotation = isActive ? -2 : shifted ? 3 : -6
+          const custom = {
+            top: slotTop(slot),
+            x: shifted ? 10 : -6,
+            hoverX: shifted ? 15 : -10,
+            rotation,
+            hoverRotation: rotation + (isActive ? 0 : shifted ? 1 : -1),
+          }
+          const frame = (
+            <div className="experience-photo-frame">
+              <img
+                src={sheet.src}
+                alt={sheet.photo.alt ?? sheet.photo.caption}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+              />
+            </div>
+          )
 
-        return (
-          <motion.figure
-            key={sheet.id}
-            className={`experience-polaroid ${isActive ? 'is-active' : ''} ${item.status === 'upcoming' ? 'is-upcoming' : ''}`}
-            custom={custom}
-            variants={{
-              rest: (c: typeof custom) => ({ top: c.top, x: c.x, rotate: c.rotation }),
-              hover: (c: typeof custom) => ({ top: c.top, x: c.hoverX, rotate: c.hoverRotation }),
-            }}
-            transition={
-              shouldReduceMotion
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 260, damping: 24, mass: 0.72 }
-            }
-            style={{ zIndex: slot + 1 }}
-            data-active={isActive}
-            data-slot={slot}
-          >
-            {sheet.title ? (
+          return (
+            <motion.figure
+              key={sheet.id}
+              className={`experience-polaroid ${isActive ? 'is-active' : ''} ${item.status === 'upcoming' ? 'is-upcoming' : ''}`}
+              custom={custom}
+              variants={{
+                rest: (c: typeof custom) => ({ top: c.top, x: c.x, rotate: c.rotation }),
+                hover: (c: typeof custom) => ({ top: c.top, x: c.hoverX, rotate: c.hoverRotation }),
+              }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0 }
+                  : { type: 'spring', stiffness: 260, damping: 24, mass: 0.72 }
+              }
+              style={{ zIndex: slot + 1 }}
+              data-active={isActive}
+              data-slot={slot}
+            >
               <button
                 type="button"
                 className="experience-polaroid-button"
-                aria-label={`Show story: ${sheet.title}`}
-                onClick={() => onSelect(sheet.id)}
+                aria-label={
+                  isActive
+                    ? `View photo: ${sheet.photo.caption}`
+                    : sheet.title
+                      ? `Show story: ${sheet.title}`
+                      : `Show photo: ${sheet.photo.caption}`
+                }
+                onClick={() => (isActive ? setLightboxSheet(sheet) : onSelect(sheet.id))}
               >
                 {frame}
               </button>
-            ) : (
-              frame
-            )}
-            <figcaption>{sheet.photo.caption}</figcaption>
-          </motion.figure>
-        )
-      })}
-    </motion.div>
+              <figcaption>{sheet.photo.caption}</figcaption>
+            </motion.figure>
+          )
+        })}
+      </motion.div>
+      {lightboxSheet && <PhotoLightbox sheet={lightboxSheet} onClose={() => setLightboxSheet(null)} />}
+    </>
   )
 }
 
@@ -523,9 +598,9 @@ function ExperienceRoleCard({
   const sheets = photoSheets(item)
   const [lastSheetId, setLastSheetId] = useState<string | null>(null)
   const activeSheetId =
-    sheets.find((sheet) => sheet.id === openHighlightId)?.id ?? lastSheetId ?? sheets[0]?.id ?? null
+    lastSheetId ?? sheets.find((sheet) => sheet.id === openHighlightId)?.id ?? sheets[0]?.id ?? null
   const openHighlight = (id: string) => {
-    setOpenHighlightId(id)
+    if (highlights.some((highlight) => highlight.id === id)) setOpenHighlightId(id)
     if (sheets.some((sheet) => sheet.id === id)) setLastSheetId(id)
   }
 
@@ -543,7 +618,7 @@ function ExperienceRoleCard({
   const still = shouldReduceMotion
   const sharedId = (part: string) => (still ? undefined : `exp-${part}-${item.id}`)
   const morph = still ? { duration: 0 } : MORPH_SPRING
-  const collapsedPhoto = sheets[0]?.src
+  const previewSheets = sheets.slice(0, 3)
 
   return (
     <motion.div
@@ -574,6 +649,7 @@ function ExperienceRoleCard({
                       <div className="exp-card-titles">
                         <h3 className="truenorth-card-title exp-card-org">
                           <motion.span
+                            layout="position"
                             layoutId={sharedId('org')}
                             transition={morph}
                             className="experience-morph-org"
@@ -591,6 +667,7 @@ function ExperienceRoleCard({
                       </div>
                       <div className="exp-card-meta">
                         <motion.span
+                          layout="position"
                           layoutId={sharedId('period')}
                           transition={morph}
                           className="exp-card-period"
@@ -724,7 +801,7 @@ function ExperienceRoleCard({
               >
                 <button
                   type="button"
-                  className={`experience-collapsed-toggle ${collapsedPhoto ? 'has-photo' : ''}`}
+                  className={`experience-collapsed-toggle ${previewSheets.length ? 'has-photo' : ''}`}
                   aria-label={`Expand ${item.org}`}
                   aria-expanded={false}
                   aria-controls={`experience-panel-${item.id}`}
@@ -732,6 +809,7 @@ function ExperienceRoleCard({
                 >
                   <span className="experience-collapsed-copy">
                     <motion.span
+                      layout="position"
                       layoutId={sharedId('org')}
                       transition={morph}
                       className="experience-collapsed-org"
@@ -744,6 +822,7 @@ function ExperienceRoleCard({
                     </motion.span>
                     <span className="experience-collapsed-role">{item.role}</span>
                     <motion.span
+                      layout="position"
                       layoutId={sharedId('period')}
                       transition={morph}
                       className="experience-collapsed-period"
@@ -751,11 +830,20 @@ function ExperienceRoleCard({
                       {item.period}
                     </motion.span>
                   </span>
-                  {collapsedPhoto && (
-                    <span className="experience-collapsed-photo" aria-hidden="true">
-                      <span className="experience-collapsed-photo-frame">
-                        <img src={collapsedPhoto} alt="" draggable={false} />
-                      </span>
+                  {previewSheets.length > 0 && (
+                    <span className="experience-collapsed-photos" aria-hidden="true">
+                      {previewSheets.map((sheet, index) => (
+                        <span
+                          key={sheet.id}
+                          className="experience-collapsed-photo"
+                          data-stack-index={index}
+                          style={{ zIndex: previewSheets.length - index }}
+                        >
+                          <span className="experience-collapsed-photo-frame">
+                            <img src={sheet.src} alt="" loading="lazy" decoding="async" draggable={false} />
+                          </span>
+                        </span>
+                      ))}
                     </span>
                   )}
                   <motion.span

@@ -1670,7 +1670,7 @@ main {
   align-items: flex-start;
   gap: 0.3rem 0.75rem;
   text-align: left;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .experience-role-card.is-collapsed {
@@ -1712,11 +1712,12 @@ main {
 }
 
 .experience-collapsed-toggle.has-photo .experience-collapsed-copy {
-  padding-right: 12rem;
+  padding-right: 13.5rem;
 }
 
 .experience-collapsed-org {
-  display: flex;
+  display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-main);
@@ -1737,27 +1738,43 @@ main {
 }
 
 .experience-collapsed-period {
+  align-self: flex-start;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1.3;
 }
 
-.experience-collapsed-photo {
+.experience-collapsed-photos {
   position: absolute;
   right: 4.5rem;
   top: 50%;
+  width: 132px;
+  height: 92px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.experience-collapsed-photo {
+  position: absolute;
+  inset: 0;
   display: block;
-  width: 108px;
-  height: 126px;
-  padding: 6px 6px 24px;
+  padding: 5px 5px 18px;
   border: 1.75px solid var(--bento-border);
   background: var(--paper);
   box-shadow: var(--bento-shadow);
-  transform: translateY(-50%) rotate(5deg);
+  transform: rotate(4deg);
   transform-origin: center;
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
+}
+
+.experience-collapsed-photo[data-stack-index='1'] {
+  transform: translate(-7px, -4px) rotate(-3deg);
+}
+
+.experience-collapsed-photo[data-stack-index='2'] {
+  transform: translate(6px, 5px) rotate(9deg);
 }
 
 .experience-collapsed-photo-frame {
@@ -1806,8 +1823,16 @@ main {
   stroke-linecap: round;
 }
 
-.experience-collapsed-toggle:hover .experience-collapsed-photo {
-  transform: translateY(-50%) rotate(2deg) scale(1.03);
+.experience-collapsed-toggle:hover .experience-collapsed-photo[data-stack-index='0'] {
+  transform: rotate(2deg) scale(1.03);
+}
+
+.experience-collapsed-toggle:hover .experience-collapsed-photo[data-stack-index='1'] {
+  transform: translate(-12px, -6px) rotate(-6deg) scale(1.02);
+}
+
+.experience-collapsed-toggle:hover .experience-collapsed-photo[data-stack-index='2'] {
+  transform: translate(11px, 7px) rotate(12deg) scale(1.02);
 }
 
 .experience-collapsed-toggle:hover .experience-collapsed-plus {
@@ -1817,7 +1842,7 @@ main {
 
 .experience-card-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(200px, 30%, 250px);
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 34%, 275px);
   align-items: stretch;
   gap: 1.75rem;
   flex: 1;
@@ -1975,9 +2000,10 @@ main {
   position: relative;
   isolation: isolate;
   display: block;
-  align-self: stretch;
+  align-self: center;
   min-width: 0;
-  min-height: var(--stack-height, 500px);
+  height: var(--stack-height, 390px);
+  min-height: var(--stack-height, 390px);
   margin: 0;
 }
 
@@ -1990,11 +2016,11 @@ main {
   position: absolute;
   left: 14px;
   width: calc(100% - 28px);
-  height: calc(100% / (1 + 0.39 * (var(--sheets, 3) - 1)));
+  height: auto;
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 10px 10px 0;
+  padding: 8px 8px 0;
   border: 1.75px solid var(--bento-border);
   border-radius: 6px;
   background: var(--paper);
@@ -2026,13 +2052,19 @@ main {
   cursor: pointer;
 }
 
+.experience-polaroid.is-active .experience-polaroid-button {
+  cursor: zoom-in;
+}
+
 .experience-polaroid-button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
 .experience-photo-frame {
-  flex: 1;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  width: 100%;
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -2050,8 +2082,8 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 0.5rem 0.25rem 0.7rem;
+  min-height: 36px;
+  padding: 0.38rem 0.25rem 0.48rem;
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -2123,10 +2155,14 @@ main {
     padding-right: 9.5rem;
   }
 
-  .experience-collapsed-photo {
+  .experience-collapsed-photos {
     right: 4rem;
-    width: 82px;
-    height: 104px;
+    width: 96px;
+    height: 70px;
+  }
+
+  .experience-collapsed-photo {
+    padding: 4px 4px 14px;
   }
 
   .experience-role-card .exp-card-meta {
@@ -2189,11 +2225,14 @@ main {
     font-size: 0.75rem;
   }
 
-  .experience-collapsed-photo {
+  .experience-collapsed-photos {
     right: 3.25rem;
-    width: 64px;
-    height: 88px;
-    padding: 4px 4px 18px;
+    width: 76px;
+    height: 56px;
+  }
+
+  .experience-collapsed-photo {
+    padding: 3px 3px 12px;
   }
 
   .experience-collapsed-plus {
@@ -2343,6 +2382,52 @@ main {
   display: block;
   pointer-events: none;
   image-rendering: pixelated;
+}
+
+.heading-growth-bucket {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 55%;
+  transform: translate(0, 0) rotate(0deg);
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.heading-growth-bucket[data-pose='tipped'] {
+  transform: translate(-1px, 11px) rotate(-48deg);
+}
+
+.heading-growth-bucket[data-pose='upright'] .bucket-water-mouth {
+  display: none;
+}
+
+.heading-growth-bucket:not([data-pose='upright']) .bucket-empty-mouth {
+  display: none;
+}
+
+.heading-growth-bucket-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+
+.bucket-outline { fill: #36393f; }
+.bucket-rim { fill: #d7dce2; }
+.bucket-rim-front { fill: #b5bcc4; }
+.bucket-iron-mid { fill: #9ba1a9; }
+.bucket-iron-light { fill: #eef1f5; }
+.bucket-iron-shade { fill: #696e76; }
+
+html.dark .bucket-outline { fill: #4f545e; }
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .bucket-outline { fill: #4f545e; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heading-growth-bucket {
+    transition: none;
+  }
 }
 
 /* ==========================================================================
@@ -7258,15 +7343,15 @@ html.dark .cmdk-panel {
   .experience-polaroid-stack,
   .experience-polaroid-stack.is-compact {
     width: 100%;
-    height: 250px;
-    min-height: 250px;
+    height: 190px;
+    min-height: 190px;
     margin: 0;
   }
 
   .experience-polaroid {
     top: 12px !important; /* Phone sheets fan across, rather than down. */
-    width: 46%;
-    height: 218px;
+    width: 54%;
+    height: auto;
     padding: 7px 7px 0;
     transition: left 320ms cubic-bezier(0.16, 1, 0.3, 1);
   }

@@ -3,14 +3,24 @@ import { clamp, createNoise } from './util'
 const STEP = 10
 const LEVEL_STEP = 0.085
 const MAX_LEVEL = 2.4
-const RIDGE_ANGLE = (-18 * Math.PI) / 180
+const RIDGE_ANGLE = (-22 * Math.PI) / 180
 const MIN_CHAIN = 40
 const NEAR_PEAK = 300
 const AMPLITUDE = 1.2
 
+export type SceneId = 'watcloud' | 'hacktheridge'
+
 export interface Peak {
   x: number
   y: number
+}
+
+export interface TerrainField {
+  cols: number
+  rows: number
+  firstCol: number
+  field: Float32Array
+  kMax: number
 }
 
 export interface Chain {
@@ -25,6 +35,7 @@ export interface Chain {
 }
 
 const noise = createNoise(7)
+const ridgeNoise = createNoise(19)
 
 function chaikin(src: number[], closed: boolean): number[] {
   const n = src.length / 2
@@ -82,45 +93,77 @@ export function tracePath(ctx: CanvasRenderingContext2D, chain: Chain, from: num
   ctx.lineTo(scratch.x, scratch.y)
 }
 
-function gaussian(index: number, peak: Peak, x: number, y: number): number {
+function watcloudField(peak: Peak, x: number, y: number): number {
   const dx = x - peak.x
   const dy = y - peak.y
-  if (index === 0) {
-    const g = Math.exp(-(dx * dx + dy * dy) / (2 * 190 * 190))
-    return AMPLITUDE * Math.min(g, 0.85)
+  const g = Math.exp(-(dx * dx + dy * dy) / (2 * 190 * 190))
+  let value = AMPLITUDE * 0.9 * Math.tanh(g * 1.55)
+  const satellites: readonly [number, number, number, number][] = [
+    [-130, -145, 95, 0.55],
+    [145, -90, 105, 0.5],
+    [110, 165, 115, 0.6],
+  ]
+  for (const [ox, oy, sigma, amp] of satellites) {
+    const sdx = dx - ox
+    const sdy = dy - oy
+    value += amp * Math.exp(-(sdx * sdx + sdy * sdy) / (2 * sigma * sigma))
   }
+  return value
+}
+
+function ridgeGaussian(cx: number, cy: number, x: number, y: number, sigmaU: number, sigmaV: number, amp: number): number {
+  const dx = x - cx
+  const dy = y - cy
   const cos = Math.cos(RIDGE_ANGLE)
   const sin = Math.sin(RIDGE_ANGLE)
   const u = dx * cos + dy * sin
   const v = -dx * sin + dy * cos
-  return AMPLITUDE * Math.exp(-((u * u) / (2 * 330 * 330) + (v * v) / (2 * 64 * 64)))
+  return amp * Math.exp(-((u * u) / (2 * sigmaU * sigmaU) + (v * v) / (2 * sigmaV * sigmaV)))
+}
+
+function hacktheridgeField(peak: Peak, x: number, y: number): number {
+  return (
+    ridgeGaussian(peak.x, peak.y, x, y, 360, 68, 1.25) +
+    ridgeGaussian(peak.x - 110, peak.y - 175, x, y, 280, 58, 0.72)
+  )
 }
 
 /**
- * Static terrain: smooth noise plus a plateau at peak 0 and a ridge at peak 1, contoured with
- * marching squares. Segments are stitched into polylines and corner-cut for smooth lines.
- * Only columns from `x0` rightward are sampled; the rest of the map sits behind the text.
+ * Computes the static scalar heightfield for a scene (`watcloud` plateau + cluster, or
+ * `hacktheridge` two-tier diagonal ridge). Only columns from `x0` rightward are sampled.
  */
-export function buildChains(width: number, height: number, x0: number, peaks: Peak[]): Chain[] {
+export function buildTerrainField(width: number, height: number, x0: number, peaks: Peak[], scene: SceneId = 'watcloud'): TerrainField {
   const cols = Math.ceil(width / STEP) + 1
   const rows = Math.ceil(height / STEP) + 1
   const firstCol = Math.max(0, Math.floor(x0 / STEP))
   const field = new Float32Array(cols * rows)
-  const cellMin = new Float32Array((cols - 1) * (rows - 1))
-  const cellMax = new Float32Array((cols - 1) * (rows - 1))
 
   let top = 0
   for (let r = 0; r < rows; r++) {
     const y = r * STEP
     for (let c = firstCol; c < cols; c++) {
       const x = c * STEP
-      field[r * cols + c] =
-        0.55 * noise(x / 420, y / 420) +
-        0.25 * noise(x / 170, y / 170) +
-        gaussian(0, peaks[0], x, y) +
-        gaussian(1, peaks[1], x, y)
+      const val =
+        scene === 'hacktheridge'
+          ? 0.52 * ridgeNoise(x / 380, y / 380) + 0.24 * ridgeNoise(x / 155, y / 155) + hacktheridgeField(peaks[1], x, y)
+          : 0.5 * noise(x / 420, y / 420) + 0.22 * noise(x / 170, y / 170) + watcloudField(peaks[0], x, y)
+      field[r * cols + c] = val
+      if (val > top) top = val
     }
   }
+  const kMax = Math.max(2, Math.min(Math.floor(MAX_LEVEL / LEVEL_STEP), Math.floor(top / LEVEL_STEP)))
+  return { cols, rows, firstCol, field, kMax }
+}
+
+/**
+ * Contours a scalar heightfield with marching squares, stitches segments into polylines,
+ * and Chaikin-smooths them into chains.
+ */
+export function buildChainsFromField(terrain: TerrainField, peaks: Peak[]): Chain[] {
+  const { cols, rows, firstCol, field, kMax } = terrain
+  const cellMin = new Float32Array((cols - 1) * (rows - 1))
+  const cellMax = new Float32Array((cols - 1) * (rows - 1))
+
   for (let r = 0; r < rows - 1; r++) {
     for (let c = firstCol; c < cols - 1; c++) {
       const f = r * cols + c
@@ -131,10 +174,8 @@ export function buildChains(width: number, height: number, x0: number, peaks: Pe
       const i = r * (cols - 1) + c
       cellMin[i] = Math.min(a, b, cc, d)
       cellMax[i] = Math.max(a, b, cc, d)
-      if (cellMax[i] > top) top = cellMax[i]
     }
   }
-  const kMax = Math.max(2, Math.min(Math.floor(MAX_LEVEL / LEVEL_STEP), Math.floor(top / LEVEL_STEP)))
 
   const hCount = rows * (cols - 1)
   const total = hCount + (rows - 1) * cols
@@ -257,4 +298,96 @@ export function buildChains(width: number, height: number, x0: number, peaks: Pe
     touched = []
   }
   return chains
+}
+
+export function buildChains(width: number, height: number, x0: number, peaks: Peak[], scene: SceneId = 'watcloud'): Chain[] {
+  return buildChainsFromField(buildTerrainField(width, height, x0, peaks, scene), peaks)
+}
+
+/**
+ * Allocation-free marching squares contour renderer for 60fps scalar-field morph frames.
+ * Appends `ctx.moveTo`/`ctx.lineTo` segments onto the active path for levels matching `mode`.
+ */
+export function strokeFieldContours(
+  ctx: CanvasRenderingContext2D,
+  field: Float32Array,
+  cols: number,
+  rows: number,
+  firstCol: number,
+  kMax: number,
+  mode: 'normal' | 'strong' | 'all',
+) {
+  for (let k = 1; k <= kMax; k++) {
+    const isStrong = k % 5 === 0
+    if (mode === 'normal' && isStrong) continue
+    if (mode === 'strong' && !isStrong) continue
+    const level = k * LEVEL_STEP
+    for (let r = 0; r < rows - 1; r++) {
+      const cy = r * STEP
+      const rowOff = r * cols
+      for (let c = firstCol; c < cols - 1; c++) {
+        const f = rowOff + c
+        const a = field[f]
+        const b = field[f + 1]
+        const cc = field[f + cols + 1]
+        const d = field[f + cols]
+        const minV = a < b ? (a < cc ? (a < d ? a : d) : cc < d ? cc : d) : b < cc ? (b < d ? b : d) : cc < d ? cc : d
+        if (minV > level) continue
+        const maxV = a > b ? (a > cc ? (a > d ? a : d) : cc > d ? cc : d) : b > cc ? (b > d ? b : d) : cc > d ? cc : d
+        if (maxV <= level) continue
+        const code = (a >= level ? 1 : 0) | (b >= level ? 2 : 0) | (cc >= level ? 4 : 0) | (d >= level ? 8 : 0)
+        if (code === 0 || code === 15) continue
+        const cx = c * STEP
+        const tx = cx + (b !== a ? ((level - a) / (b - a)) * STEP : 0)
+        const bx = cx + (cc !== d ? ((level - d) / (cc - d)) * STEP : 0)
+        const ry = cy + (cc !== b ? ((level - b) / (cc - b)) * STEP : 0)
+        const ly = cy + (d !== a ? ((level - a) / (d - a)) * STEP : 0)
+        switch (code) {
+          case 1:
+          case 14:
+            ctx.moveTo(cx, ly)
+            ctx.lineTo(tx, cy)
+            break
+          case 2:
+          case 13:
+            ctx.moveTo(tx, cy)
+            ctx.lineTo(cx + STEP, ry)
+            break
+          case 3:
+          case 12:
+            ctx.moveTo(cx, ly)
+            ctx.lineTo(cx + STEP, ry)
+            break
+          case 4:
+          case 11:
+            ctx.moveTo(cx + STEP, ry)
+            ctx.lineTo(bx, cy + STEP)
+            break
+          case 5:
+            ctx.moveTo(cx, ly)
+            ctx.lineTo(tx, cy)
+            ctx.moveTo(cx + STEP, ry)
+            ctx.lineTo(bx, cy + STEP)
+            break
+          case 6:
+          case 9:
+            ctx.moveTo(tx, cy)
+            ctx.lineTo(bx, cy + STEP)
+            break
+          case 7:
+          case 8:
+            ctx.moveTo(cx, ly)
+            ctx.lineTo(bx, cy + STEP)
+            break
+          case 10:
+            ctx.moveTo(tx, cy)
+            ctx.lineTo(cx + STEP, ry)
+            ctx.moveTo(cx, ly)
+            ctx.lineTo(bx, cy + STEP)
+            break
+          default:
+        }
+      }
+    }
+  }
 }

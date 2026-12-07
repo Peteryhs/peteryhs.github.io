@@ -46,7 +46,7 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     let lastH = 0
 
     const initAndResize = () => {
-      const dpr = window.devicePixelRatio || 1
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const width = Math.max(window.innerWidth, canvas.clientWidth || 0, document.documentElement.clientWidth || 0)
       const height = Math.max(window.innerHeight, canvas.clientHeight || 0, document.documentElement.clientHeight || 0)
       if (width === lastW && height === lastH) return
@@ -81,25 +81,27 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     const render = () => {
       if (stopped) return
 
-      const dpr = window.devicePixelRatio || 1
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const w = canvas.width / dpr
       const h = canvas.height / dpr
 
       ctx.clearRect(0, 0, w, h)
       const stars = starsRef.current
       const now = Date.now() * 0.001
+      ctx.fillStyle = '#ffffff'
 
       for (let i = 0; i < stars.length; i++) {
         const star = stars[i]
+        ctx.globalAlpha = star.opacity
         ctx.beginPath()
         ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`
         ctx.fill()
 
         if (star.twinkleSpeed !== null) {
           star.opacity = 0.25 + Math.abs(Math.sin(now / star.twinkleSpeed) * 0.7)
         }
       }
+      ctx.globalAlpha = 1
 
       animationFrameId = requestAnimationFrame(render)
     }

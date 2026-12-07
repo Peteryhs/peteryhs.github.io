@@ -1,4 +1,4 @@
-import { chainPoint, scratch, tracePath, type Chain, type Peak } from './geometry'
+import { chainPoint, scratch, tracePath, type Chain, type Peak, type SceneId } from './geometry'
 import { clamp, mulberry32 } from './util'
 
 const GLINTS = 28
@@ -9,6 +9,9 @@ const PAD = 6
 const WARM_LIGHT = [214, 120, 60]
 const WARM_DARK = [238, 150, 84]
 const COOL_DARK = [255, 244, 224]
+const WAT_LIGHT = [56, 132, 212]
+const WAT_DARK = [98, 176, 246]
+const WAT_COOL_DARK = [232, 245, 255]
 
 interface Glint {
   chain: number
@@ -27,7 +30,8 @@ interface Glint {
 
 export interface GlintEngine {
   setChains(chains: Chain[], peaks: Peak[]): void
-  setTheme(dark: boolean, ink: readonly number[]): void
+  setTheme(dark: boolean, ink: readonly number[], scene?: SceneId): void
+  setScenePalette(scene: SceneId): void
   /** Clears last frame's glints, advances them and draws the new frame under the caller's transform. */
   frame(ctx: CanvasRenderingContext2D, dt: number, group: number, focus: number, pointed: boolean): void
   clear(ctx: CanvasRenderingContext2D): void
@@ -38,6 +42,8 @@ export function createGlints(): GlintEngine {
   let chains: Chain[] = []
   let peaks: Peak[] = []
   let dark = false
+  let inkColor: readonly number[] = [34, 34, 34]
+  let scene: SceneId = 'watcloud'
   let ready = false
   const glints: Glint[] = []
   for (let i = 0; i < GLINTS; i++) {
@@ -127,16 +133,32 @@ export function createGlints(): GlintEngine {
     list[PIECES] = `rgba(${color[0]},${color[1]},${color[2]},${peak})`
   }
 
+  function applyPalette() {
+    if (scene === 'watcloud') {
+      setStyles(warmStyles, dark ? WAT_DARK : WAT_LIGHT, 0.85)
+      setStyles(coolStyles, dark ? WAT_COOL_DARK : inkColor, dark ? 0.8 : 0.6)
+    } else {
+      setStyles(warmStyles, dark ? WARM_DARK : WARM_LIGHT, 0.85)
+      setStyles(coolStyles, dark ? COOL_DARK : inkColor, dark ? 0.8 : 0.6)
+    }
+  }
+
   return {
     setChains(next, nextPeaks) {
       chains = next
       peaks = nextPeaks
       if (ready) reattach()
     },
-    setTheme(isDark, ink) {
+    setTheme(isDark, ink, nextScene) {
       dark = isDark
-      setStyles(warmStyles, isDark ? WARM_DARK : WARM_LIGHT, 0.85)
-      setStyles(coolStyles, isDark ? COOL_DARK : ink, isDark ? 0.8 : 0.6)
+      inkColor = ink
+      if (nextScene) scene = nextScene
+      applyPalette()
+    },
+    setScenePalette(nextScene) {
+      if (scene === nextScene) return
+      scene = nextScene
+      applyPalette()
     },
     clear(ctx) {
       for (let i = 0; i < GLINTS; i++) {

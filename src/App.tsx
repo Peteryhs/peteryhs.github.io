@@ -34,7 +34,7 @@ import { BottomBounceEffect } from './components/BottomBounceEffect'
 import { CommandPalette, CommandPaletteTrigger } from './components/CommandPalette'
 import { preloadCaseStudy, useCaseStudy } from './hooks/caseStudyModule'
 import { useRoute } from './hooks/useRoute'
-import { topicById, type Topic, type TopicId } from './content/site'
+import { resumeUrl, topicById, type Topic, type TopicId } from './content/site'
 import type { BlockId } from './components/hero/blocks'
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -414,8 +414,14 @@ export default function App() {
           <div className="intro-group">
             <BlurFade delay={0.46} yOffset={12}>
               <p className="intro-sentence">
-                You can spot me on the internet via <span className="no-wrap"><ExternalLink kind="github" />,</span> <ExternalLink kind="linkedin" /> and{' '}
+                You can spot me on the internet via <span className="no-wrap"><ExternalLink kind="github" />,</span> <span className="no-wrap"><ExternalLink kind="linkedin" />,</span>{' '}
                 <EmailLink />
+                {resumeUrl && (
+                  <>
+                    {' '}
+                    or grab my <span className="no-wrap"><ExternalLink kind="resume" />.</span>
+                  </>
+                )}
               </p>
             </BlurFade>
             {showAfter('contact', 'github', 'linkedin', 'email')}

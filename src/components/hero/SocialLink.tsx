@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { EMAIL_ADDRESS, GITHUB_URL, LINKEDIN_URL } from './blocks'
+import { resumeUrl } from '../../content/site'
 import { writeClipboard } from '../../hooks/clipboard'
 
 const COPIED_MS = 1800
@@ -50,7 +51,24 @@ function Slot({ label, hoverLabel, restGlyph, sizer }: SlotProps) {
   )
 }
 
-export function ExternalLink({ kind }: { kind: 'github' | 'linkedin' }) {
+export function ExternalLink({ kind }: { kind: 'github' | 'linkedin' | 'resume' }) {
+  if (kind === 'resume') {
+    if (!resumeUrl) return null
+    return (
+      <a
+        className="tb sl social-link"
+        data-social="resume"
+        data-magnetic
+        data-frame="default"
+        href={resumeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Résumé, opens PDF in a new tab"
+      >
+        <Slot label="Résumé" hoverLabel="Open PDF" restGlyph={<ArrowGlyph />} sizer="Open PDF" />
+      </a>
+    )
+  }
   const isGithub = kind === 'github'
   return (
     <a

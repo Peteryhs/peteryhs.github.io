@@ -141,11 +141,18 @@ test('fireflies keep to open cells at a gentle speed and perch on letter tops wh
 const WATER_ROWS = 64
 const WATER_SHIFT = 24
 
-/** The letters shifted down so the bucket and its stream have room above the word. */
+/** A letter-spaced word shifted down so the bucket and its splash have room above it. */
 function waterLetters() {
   const solid = new Uint8Array(COLS * WATER_ROWS)
-  const base = letters()
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) solid[(r + WATER_SHIFT) * COLS + c] = base[r * COLS + c]
+  const blocks = [
+    [22, 28, 41, 49],
+    [33, 39, 42, 49],
+    [43, 49, 42, 49],
+    [52, 57, 41, 49],
+  ]
+  for (const [c0, c1, r0, r1] of blocks) {
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) solid[r * COLS + c] = 1
+  }
   return solid
 }
 
@@ -178,7 +185,14 @@ test('the manifold is one contiguous path from the bucket mouth to every source,
     for (let i = 0; i < sim.trunkLen; i++) assert.equal(source.branch[i], sim.sources[0].branch[i])
   }
   const cols = sim.sources.map((source) => source.idx % COLS).sort((x, y) => x - y)
-  assert.ok(cols[1] - cols[0] >= 12 && cols[2] - cols[1] >= 12)
+  assert.ok(cols[1] - cols[0] >= 8 && cols[2] - cols[1] >= 8)
+  const impactRow = Math.floor(sim.sources[0].branch[sim.trunkLen - 1] / COLS)
+  assert.equal(impactRow, Math.floor(sim.sources[0].idx / COLS) - 1)
+  const outer = sim.sources.slice(1)
+  for (const source of outer) {
+    const arc = source.branch.slice(sim.trunkLen)
+    assert.ok(arc.some((cell) => Math.floor(cell / COLS) < impactRow))
+  }
 })
 
 test('the middle source places first, the outer ones a beat later', () => {

@@ -191,11 +191,18 @@ function Cursor() {
     let target: Element | null = null
     let prevBase: Box | null = null
     let needsJump = true
+    let needsResolve = true
+    let resolved = { mode: 'dot' as Mode, el: null as Element | null, field: false, textHeight: IBEAM_DEFAULT_H }
     let frame = 0
     let lastTime = 0
     let visible = false
     let lastBinKey = ''
     let lastSysKey = ''
+    let lastX = NaN
+    let lastY = NaN
+    let lastW = NaN
+    let lastH = NaN
+    let lastR = NaN
 
     const setVisible = (next: boolean) => {
       if (next === visible) return
@@ -237,13 +244,20 @@ function Cursor() {
       lastTime = time
       const reduce = reduceQuery.matches
 
-      const next = resolve()
+      if (needsResolve) {
+        resolved = resolve()
+        needsResolve = false
+      }
+      const next = resolved
       mode = next.mode
       applyTarget(next.el)
       setVisible(pointer.seen && !next.field)
       root.classList.toggle('mc-on', pointer.seen && !next.field)
 
       let base: Box
+      let driftSettled = true
+      let wantDriftX = 0
+      let wantDriftY = 0
 
       if (mode === 'lock' && target && target.isConnected) {
         const rect = target.getBoundingClientRect()
@@ -254,10 +268,19 @@ function Cursor() {
         const nx = rect.width ? Math.max(-1, Math.min(1, (pointer.x - (rect.left + rect.width / 2)) / (rect.width / 2))) : 0
         const ny = rect.height ? Math.max(-1, Math.min(1, (pointer.y - (rect.top + rect.height / 2)) / (rect.height / 2))) : 0
         const maxDrift = Math.min(1.2, c * 0.24)
-        const wantX = reduce ? 0 : nx * maxDrift
-        const wantY = reduce ? 0 : ny * maxDrift
-        ;[drift.x, drift.vx] = spring(drift.x, drift.vx, wantX, 24, dt)
-        ;[drift.y, drift.vy] = spring(drift.y, drift.vy, wantY, 24, dt)
+        wantDriftX = reduce ? 0 : nx * maxDrift
+        wantDriftY = reduce ? 0 : ny * maxDrift
+        if (reduce) {
+          drift.x = drift.y = drift.vx = drift.vy = 0
+        } else {
+          ;[drift.x, drift.vx] = spring(drift.x, drift.vx, wantDriftX, 24, dt)
+          ;[drift.y, drift.vy] = spring(drift.y, drift.vy, wantDriftY, 24, dt)
+          driftSettled =
+            Math.abs(drift.x - wantDriftX) < 0.05 &&
+            Math.abs(drift.y - wantDriftY) < 0.05 &&
+            Math.abs(drift.vx) < 0.5 &&
+            Math.abs(drift.vy) < 0.5
+        }
 
         base = {
           x: rect.left - c + drift.x,
@@ -299,25 +322,55 @@ function Cursor() {
 
       box.dataset.mode = mode
 
+      let settled = driftSettled
       if (needsJump || reduce) {
         for (const k of CHANNELS) {
           cur[k] = base[k]
           vel[k] = 0
         }
         needsJump = false
+        settled = true
       } else {
         const omega = mode === 'lock' ? 52 : 110
         for (const k of CHANNELS) {
           const [v, s] = spring(cur[k], vel[k], base[k], k === 'r' ? 40 : omega, dt)
           cur[k] = v
           vel[k] = s
+          if (Math.abs(v - base[k]) >= 0.05 || Math.abs(s) >= 0.5) settled = false
         }
       }
 
-      box.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0)`
-      box.style.width = `${Math.max(cur.w, 0)}px`
-      box.style.height = `${Math.max(cur.h, 0)}px`
-      box.style.borderRadius = `${Math.max(cur.r, 0)}px`
+      if (settled && !needsResolve) {
+        for (const k of CHANNELS) {
+          cur[k] = base[k]
+          vel[k] = 0
+        }
+        drift.x = wantDriftX
+        drift.y = wantDriftY
+        drift.vx = 0
+        drift.vy = 0
+      }
+
+      if (!(Math.abs(cur.x - lastX) < 0.02 && Math.abs(cur.y - lastY) < 0.02)) {
+        lastX = cur.x
+        lastY = cur.y
+        box.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0)`
+      }
+      const nextW = Math.max(cur.w, 0)
+      const nextH = Math.max(cur.h, 0)
+      const nextR = Math.max(cur.r, 0)
+      if (!(Math.abs(nextW - lastW) < 0.02)) {
+        lastW = nextW
+        box.style.width = `${nextW}px`
+      }
+      if (!(Math.abs(nextH - lastH) < 0.02)) {
+        lastH = nextH
+        box.style.height = `${nextH}px`
+      }
+      if (!(Math.abs(nextR - lastR) < 0.02)) {
+        lastR = nextR
+        box.style.borderRadius = `${nextR}px`
+      }
 
       if (mode === 'lock' && box.dataset.frame === 'projects' && binSvgRef.current && binPathRef.current) {
         const w = Math.max(cur.w, 16)
@@ -384,7 +437,9 @@ function Cursor() {
         }
       }
 
-      frame = requestAnimationFrame(step)
+      if (!settled || needsResolve) {
+        frame = requestAnimationFrame(step)
+      }
     }
 
     const wake = () => {
@@ -401,19 +456,36 @@ function Cursor() {
       pointer.y = e.clientY
       pointer.inside = true
       pointer.seen = true
+      needsResolve = true
       wake()
     }
 
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') pointer.pressed = true
+      if (e.pointerType !== 'mouse') return
+      pointer.pressed = true
+      if (pointer.inside) {
+        needsResolve = true
+        wake()
+      }
     }
     const onUp = () => {
       pointer.pressed = false
+      if (pointer.inside) {
+        needsResolve = true
+        wake()
+      }
+    }
+    const onScroll = () => {
+      if (!pointer.inside) return
+      needsResolve = true
+      wake()
     }
 
     const leave = () => {
       pointer.inside = false
       pointer.pressed = false
+      needsResolve = true
+      applyTarget(null)
       setVisible(false)
       root.classList.remove('mc-on')
       if (frame) {
@@ -434,6 +506,7 @@ function Cursor() {
     window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('pointerup', onUp, { passive: true })
     window.addEventListener('pointercancel', onUp, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
     document.addEventListener('mouseout', onMouseOut)
     window.addEventListener('blur', leave)
     document.addEventListener('visibilitychange', onVisibility)
@@ -444,6 +517,7 @@ function Cursor() {
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('scroll', onScroll)
       document.removeEventListener('mouseout', onMouseOut)
       window.removeEventListener('blur', leave)
       document.removeEventListener('visibilitychange', onVisibility)

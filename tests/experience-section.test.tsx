@@ -95,13 +95,13 @@ describe('Experience section', () => {
   it('keeps one story open and shows its result', () => {
     render(<ExperienceSection />)
     fireEvent.click(screen.getByRole('button', { name: 'HTR: Hack the Ridge' }))
-    fireEvent.click(screen.getByRole('button', { name: /Brand & growth/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Brand & growth/ }))
 
-    expect(screen.getByRole('button', { name: /Brand & growth/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Brand & growth/ })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
-    expect(screen.getByRole('button', { name: /Event web stack/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Event web stack/ })).toHaveAttribute(
       'aria-expanded',
       'false',
     )
@@ -146,6 +146,25 @@ describe('Experience section', () => {
     expect(figureByCaption(container, 'quota day')).toHaveAttribute('data-active', 'true')
   })
 
+  it('renders all three Hack the Ridge photos and brings the standalone photo to front on click', () => {
+    const { container } = render(<ExperienceSection />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Hack the Ridge' }))
+
+    expect(container.querySelectorAll('figure')).toHaveLength(3)
+    expect(figureByCaption(container, 'website')).toHaveAttribute('data-active', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show photo: workshops' }))
+    expect(figureByCaption(container, 'workshops')).toHaveAttribute('data-active', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'View photo: workshops' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toBeInTheDocument()
+    expect(dialog.querySelector('img')).toHaveAttribute('src', '/experience/htr-group.jpg')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close image' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('opens a role when the hero asks for it', () => {
     render(<ExperienceSection />)
     act(() => {
@@ -169,10 +188,10 @@ describe('Experience section', () => {
     expect(screen.getByRole('heading', { name: /Seeking Co-op/ })).toBeInTheDocument()
   })
 
-  it('shows no résumé link until a résumé is set', () => {
+  it('shows the résumé link when configured', () => {
     render(<ExperienceSection />)
 
-    expect(screen.queryByRole('link', { name: /résumé/i })).toBeNull()
+    expect(screen.getByRole('link', { name: /résumé/i })).toHaveAttribute('href', '/resume.pdf')
   })
 })
 
