@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import {
   AboutBentoGrid,
@@ -60,6 +60,7 @@ function whenScrolledToTop(done: () => void, timeoutMs = 2500) {
 }
 
 function ExpandedSection({ topic }: { topic: Topic }) {
+  const reduce = useReducedMotion()
   const renderContent = () => {
     switch (topic.id) {
       case 'about':
@@ -185,31 +186,37 @@ function ExpandedSection({ topic }: { topic: Topic }) {
       id={`topic-${topic.id}`}
       className={`expanded-section expanded-section-${topic.id}`}
       aria-label={topic.title}
-      initial={{ opacity: 0, height: 0, filter: 'blur(10px)', y: -6 }}
+      initial={reduce ? false : { opacity: 0, height: 0, filter: 'blur(10px)', y: -6 }}
       animate={{
         opacity: 1,
         height: 'auto',
         filter: 'blur(0px)',
         y: 0,
-        transition: {
-          height: { duration: 0.42, ease },
-          opacity: { duration: 0.35, ease },
-          filter: { duration: 0.35, ease },
-          y: { duration: 0.35, ease },
-        },
+        transition: reduce
+          ? { duration: 0 }
+          : {
+              height: { duration: 0.42, ease },
+              opacity: { duration: 0.35, ease },
+              filter: { duration: 0.35, ease },
+              y: { duration: 0.35, ease },
+            },
       }}
-      exit={{
-        opacity: 0,
-        height: 0,
-        filter: 'blur(10px)',
-        y: -6,
-        transition: {
-          height: { duration: 0.38, ease },
-          opacity: { duration: 0.28, ease },
-          filter: { duration: 0.28, ease },
-          y: { duration: 0.28, ease },
-        },
-      }}
+      exit={
+        reduce
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              opacity: 0,
+              height: 0,
+              filter: 'blur(10px)',
+              y: -6,
+              transition: {
+                height: { duration: 0.38, ease },
+                opacity: { duration: 0.28, ease },
+                filter: { duration: 0.28, ease },
+                y: { duration: 0.28, ease },
+              },
+            }
+      }
       onClick={(e) => e.stopPropagation()}
     >
       <div className="expanded-section-content">
@@ -296,9 +303,24 @@ export default function App() {
       setActiveId(null)
     }
 
+    // Escape from inside the open topic returns focus to its block and closes it.
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const target = e.target instanceof Element ? e.target : null
+      if (!target || target.closest('[role="dialog"]')) return
+      if (!target.closest('.topic-block[aria-expanded="true"], .expanded-section')) return
+      const opener =
+        document.querySelector<HTMLElement>(`.topic-block[aria-controls="topic-${activeId}"]`) ??
+        document.querySelector<HTMLElement>('.topic-block[aria-expanded="true"]')
+      opener?.focus({ preventScroll: true })
+      setActiveId(null)
+    }
+
     document.addEventListener('pointerdown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
     return () => {
       document.removeEventListener('pointerdown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
     }
   }, [activeId])
 
@@ -316,13 +338,16 @@ export default function App() {
     }
     cancelPendingTopic.current = whenScrolledToTop(() => {
       cancelPendingTopic.current = null
-      setActiveId(id)
+      // An interrupted scroll must not open a topic that is now off screen.
+      if (window.scrollY <= 1) setActiveId(id)
     })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
   useEffect(() => () => cancelPendingTopic.current?.(), [])
 
   const handleSelect = (id: TopicId) => {
+    cancelPendingTopic.current?.()
+    cancelPendingTopic.current = null
     setActiveId((prev) => (prev === id ? null : id))
   }
 
@@ -349,7 +374,7 @@ export default function App() {
       <CommandPalette onOpenTopic={openTopic} />
       <MagneticCursor />
 
-      <BottomBounceEffect>
+      <BottomBounceEffect enableEndPoem={route.name === 'home'}>
         {route.name === 'project' && caseModule && (
           <main className="case-main">
             <caseModule.CaseStudyPage key={route.slug} slug={route.slug} />

@@ -30,6 +30,10 @@ export function useIsProjectHovered(slug: string) {
   return useSyncExternalStore(subscribe, () => active === slug, () => false)
 }
 
+export function useActiveProjectHover(): string | null {
+  return useSyncExternalStore(subscribe, () => active, () => null)
+}
+
 /** Drop any hover immediately, e.g. when the page under the pointer goes away. */
 export function clearProjectHover() {
   window.clearTimeout(timer)

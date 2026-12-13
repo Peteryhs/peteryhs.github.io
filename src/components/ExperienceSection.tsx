@@ -1001,7 +1001,7 @@ export function ExperienceTimeline({
                   if (filterId) {
                     document
                       .getElementById('experience')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      ?.scrollIntoView({ block: 'start' })
                     document.getElementById('experience-heading')?.focus({ preventScroll: true })
                     window.dispatchEvent(new CustomEvent('experience:open', { detail: item.id }))
                   }

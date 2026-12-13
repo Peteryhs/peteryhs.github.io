@@ -203,8 +203,9 @@
 .swap-face {
   grid-area: 1 / 1;
   transition:
-    opacity 180ms ease-out,
-    translate 250ms var(--px-ease);
+    opacity 150ms ease,
+    translate 200ms var(--px-ease),
+    text-decoration-color 150ms ease;
 }
 
 .swap-alt {
@@ -219,12 +220,12 @@
   text-underline-offset: 3px;
 }
 
-.swap:is(:focus-visible, [data-flipped='true']) .swap-rest {
+.swap:is(:not(.copy-chip):focus-visible, [data-flipped='true']) .swap-rest {
   opacity: 0;
   translate: 0 -62%;
 }
 
-.swap:is(:focus-visible, [data-flipped='true']) .swap-alt {
+.swap:is(:not(.copy-chip):focus-visible, [data-flipped='true']) .swap-alt {
   opacity: 1;
   translate: 0 0;
 }
@@ -897,6 +898,9 @@ button.hobbies-ign-badge:focus-visible {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
+  max-height: min(65dvh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--bento-shadow-hover);
   transform-origin: bottom right;
   animation: secretsPanelIn 150ms ease-out both;
@@ -987,7 +991,232 @@ button.hobbies-ign-badge:focus-visible {
 /* Reduced motion: keep every state change, drop the travel                    */
 /* -------------------------------------------------------------------------- */
 
+/* -------------------------------------------------------------------------- */
+/* The End: the closing lines of the poem, word by word, under the footer      */
+/* -------------------------------------------------------------------------- */
+
+.bottom-end-poem {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  display: flex;
+  justify-content: center;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.3) 0%, black 26px, black calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.3) 0%, black 26px, black calc(100% - 10px), transparent 100%);
+}
+
+.bottom-end-poem-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.62rem;
+  padding: clamp(44px, 6vh, 62px) clamp(1.25rem, 4vw, 2.5rem) 0;
+  text-align: center;
+}
+
+.bottom-end-line {
+  margin: 0;
+  max-width: 62ch;
+  font-family: 'Pixelify Sans', var(--font-mono);
+  font-size: clamp(1.05rem, 1.55vw, 1.32rem);
+  line-height: 1.42;
+  letter-spacing: 0.015em;
+  text-shadow: 1.5px 1.5px 0 rgba(251, 250, 247, 0.9);
+}
+
+html.dark .bottom-end-line {
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .bottom-end-line {
+    text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+  }
+}
+
+.bottom-end-line.is-voice-1 {
+  --end-voice: light-dark(#156d67, #55e6da);
+  color: var(--end-voice);
+}
+
+.bottom-end-line.is-voice-2 {
+  --end-voice: light-dark(#2a6c34, #70e075);
+  color: var(--end-voice);
+}
+
+.bottom-end-line.is-player {
+  margin-top: 0.55rem;
+}
+
+.bottom-end-line.is-wake {
+  font-family: 'Press Start 2P', 'Pixelify Sans', monospace;
+  font-size: clamp(0.88rem, 1.25vw, 1.08rem);
+  margin-top: 0.75rem;
+  letter-spacing: 0.06em;
+}
+
+.bottom-end-word {
+  display: inline-block;
+  opacity: 0;
+}
+
+.bottom-mega-footer-spacer {
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+
+.bottom-mega-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  z-index: 7;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+  color: #ffffff;
+}
+
+.bottom-mega-footer-inner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--mega-h, 360px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.bottom-mega-footer.is-open {
+  pointer-events: auto;
+}
+
+.bottom-mega-footer.is-blue {
+  background: #2662d6;
+}
+
+.bottom-mega-footer.is-yellow {
+  background: #f2b800;
+}
+
+.bottom-mega-footer-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem 1.5rem;
+  width: 100%;
+  padding: clamp(1rem, 2.2vw, 1.5rem) var(--gutter-x) 0;
+  flex-shrink: 0;
+  will-change: transform, opacity;
+}
+
+.bottom-mega-footer-meta p {
+  margin: 0;
+}
+
+.bottom-mega-footer-name {
+  font-family: var(--font-main);
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.bottom-mega-footer-meta :is(.bottom-mega-footer-sub, .bottom-mega-footer-cue) {
+  margin-top: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-wrap: balance;
+  color: #ffffff;
+}
+
+/* White on yellow is too faint for small text; the wordmark itself stays white. */
+.bottom-mega-footer.is-yellow .bottom-mega-footer-meta :is(.bottom-mega-footer-name, .bottom-mega-footer-thanks) {
+  color: #181613;
+}
+
+.bottom-mega-footer.is-yellow .bottom-mega-footer-meta :is(.bottom-mega-footer-sub, .bottom-mega-footer-cue) {
+  color: rgba(24, 22, 19, 0.82);
+}
+
+.bottom-mega-footer-signoff {
+  text-align: right;
+}
+
+.bottom-mega-footer-thanks {
+  font-family: var(--font-mono);
+  font-size: clamp(0.78rem, 1vw, 0.88rem);
+  font-weight: 500;
+  color: #ffffff;
+}
+
+@media (max-width: 719px) {
+  .bottom-mega-footer-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bottom-mega-footer-signoff {
+    text-align: left;
+  }
+}
+
+.bottom-mega-footer-dot {
+  position: relative;
+  bottom: 0.11em;
+  display: inline-block;
+  width: 0.25em;
+  height: calc(0.25em / 1.24);
+  margin-left: 0.08em;
+  vertical-align: baseline;
+  color: transparent;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.bottom-mega-footer.is-blue .bottom-mega-footer-dot {
+  background: #f2b800;
+}
+
+.bottom-mega-footer.is-yellow .bottom-mega-footer-dot {
+  background: #2662d6;
+}
+
+.bottom-mega-footer-brand {
+  width: 100%;
+  padding: 0;
+  margin-left: -0.04em;
+  margin-bottom: -0.13em;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(2.3rem, 11.8vw, 13rem);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: #ffffff;
+  user-select: none;
+  transform-origin: left bottom;
+  transform: scaleY(1.24);
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .bottom-end-poem,
+  .bottom-mega-footer,
+  .bottom-mega-footer-spacer {
+    display: none;
+  }
+
   .swap-face,
   .exp-node-face {
     translate: 0 0 !important;

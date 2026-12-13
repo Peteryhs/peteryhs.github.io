@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useRef } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { readThemeColors, watchTheme } from './themeColors'
 
 export interface ShootingStarsProps {
   minSpeed?: number
@@ -22,9 +23,7 @@ interface Star {
   distance: number
 }
 
-const randomStart = (): Omit<Star, 'speed' | 'distance'> => {
-  const w = window.innerWidth
-  const h = window.innerHeight
+const randomStart = (w: number, h: number): Omit<Star, 'speed' | 'distance'> => {
   const side = Math.floor(Math.random() * 4)
   const offset = Math.random() * w
   switch (side) {
@@ -46,19 +45,25 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
   maxSpeed = 32,
   minDelay = 900,
   maxDelay = 3200,
-  starColor = '#c084fc',
-  trailColor = '#38bdf8',
+  starColor,
+  trailColor,
   starWidth = 14,
   starHeight = 1.5,
   className = '',
   running = true,
 }) => {
   const rectRef = useRef<SVGRectElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [dark, setDark] = useState(() => readThemeColors().dark)
+  useEffect(() => watchTheme(() => setDark(readThemeColors().dark)), [])
+  const headColor = starColor ?? (dark ? '#f5c65c' : '#9a5a08')
+  const tailColor = trailColor ?? (dark ? '#fff2c8' : '#c47c1a')
   const gradientId = `shooting-star-gradient-${useId().replace(/:/g, '')}`
 
   useEffect(() => {
     const rect = rectRef.current
-    if (!rect || !running) {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!rect || !running || reduceMotion) {
       rect?.setAttribute('visibility', 'hidden')
       return
     }
@@ -68,7 +73,7 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
     let timeout = 0
 
     const spawn = () => {
-      star = { ...randomStart(), speed: Math.random() * (maxSpeed - minSpeed) + minSpeed, distance: 0 }
+      star = { ...randomStart(svgRef.current?.clientWidth || window.innerWidth, svgRef.current?.clientHeight || window.innerHeight), speed: Math.random() * (maxSpeed - minSpeed) + minSpeed, distance: 0 }
       if (!raf) raf = requestAnimationFrame(frame)
       timeout = window.setTimeout(spawn, Math.random() * (maxDelay - minDelay) + minDelay)
     }
@@ -83,8 +88,8 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
       star.x += star.speed * Math.cos(rad)
       star.y += star.speed * Math.sin(rad)
       star.distance += star.speed
-      const w = window.innerWidth
-      const h = window.innerHeight
+      const w = svgRef.current?.clientWidth || window.innerWidth
+      const h = svgRef.current?.clientHeight || window.innerHeight
       if (star.x < -40 || star.x > w + 40 || star.y < -40 || star.y > h + 40) {
         star = null
         rect.setAttribute('visibility', 'hidden')
@@ -111,6 +116,7 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
 
   return (
     <svg
+      ref={svgRef}
       className={`shooting-stars-svg ${className}`}
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
       aria-hidden="true"
@@ -118,8 +124,8 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
       <rect ref={rectRef} height={starHeight} fill={`url(#${gradientId})`} visibility="hidden" />
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" style={{ stopColor: trailColor, stopOpacity: 0 }} />
-          <stop offset="100%" style={{ stopColor: starColor, stopOpacity: 1 }} />
+          <stop offset="0%" style={{ stopColor: tailColor, stopOpacity: 0 }} />
+          <stop offset="100%" style={{ stopColor: headColor, stopOpacity: 1 }} />
         </linearGradient>
       </defs>
     </svg>

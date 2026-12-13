@@ -18,7 +18,8 @@ export function CopyChip({
   label: string
   className?: string
 }) {
-  const [copied, setCopied] = useState(false)
+  // The last result's text stays put while the chip flips back, so a failure never turns into "Copied!".
+  const [feedback, setFeedback] = useState({ visible: false, ok: true })
   const timer = useRef(0)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -28,21 +29,21 @@ export function CopyChip({
       <button
         type="button"
         className={`swap copy-chip ${className}`.trim()}
-        data-flipped={copied}
+        data-flipped={feedback.visible}
         aria-label={label}
         onClick={async (e) => {
           e.stopPropagation()
-          if (!(await writeClipboard(value))) return
-          setCopied(true)
+          const ok = await writeClipboard(value)
+          setFeedback({ visible: true, ok })
           window.clearTimeout(timer.current)
-          timer.current = window.setTimeout(() => setCopied(false), COPIED_MS)
+          timer.current = window.setTimeout(() => setFeedback((previous) => ({ ...previous, visible: false })), COPIED_MS)
         }}
       >
         <span className="swap-face swap-rest">{rest}</span>
-        <span className="swap-face swap-alt">{done}</span>
+        <span className="swap-face swap-alt">{feedback.ok ? done : 'Copy failed'}</span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">
-        {copied ? 'Copied to clipboard' : ''}
+        {feedback.visible ? (feedback.ok ? 'Copied to clipboard' : 'Copy failed') : ''}
       </span>
     </>
   )

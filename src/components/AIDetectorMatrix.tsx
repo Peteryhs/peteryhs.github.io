@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom'
 import { GlyphMatrix } from './GlyphMatrix'
 
 export interface AIDetectorMatrixProps {
@@ -9,7 +8,7 @@ export function AIDetectorMatrix({ isActive }: AIDetectorMatrixProps) {
   if (typeof document === 'undefined') return null
 
   // Retain the canvas and its atlas between hovers; CSS reverses interrupted fades.
-  return createPortal(
+  return (
     <div className={`ai-detector-matrix-backdrop ${isActive ? 'is-active' : ''}`} aria-hidden="true">
       <GlyphMatrix
         active={isActive}
@@ -18,9 +17,9 @@ export function AIDetectorMatrix({ isActive }: AIDetectorMatrixProps) {
         mutationRate={0.028}
         interval={90}
         color="var(--ink)"
+        mode="classifier"
         className="ai-detector-matrix-canvas"
       />
-    </div>,
-    document.body,
+    </div>
   )
 }

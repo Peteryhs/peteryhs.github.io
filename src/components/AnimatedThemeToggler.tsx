@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 
 const THEME_KEY = 'peter_theme_preference'
 const THEME_COLORS = { light: '#f4f0e7', dark: '#181613' }
@@ -23,6 +23,7 @@ export function AnimatedThemeToggler({ className = '' }: { className?: string })
   })
 
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const reduce = useReducedMotion()
 
   // Sync initial class on mount
   useEffect(() => {
@@ -113,8 +114,8 @@ export function AnimatedThemeToggler({ className = '' }: { className?: string })
         className="theme-toggle-btn"
         aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.92 }}
+        whileHover={reduce ? undefined : { scale: 1.04 }}
+        whileTap={reduce ? undefined : { scale: 0.97 }}
       >
         <AnimatePresence mode="wait" initial={false}>
           {isDark ? (
@@ -129,10 +130,10 @@ export function AnimatedThemeToggler({ className = '' }: { className?: string })
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              initial={{ rotate: -45, scale: 0.6, opacity: 0 }}
+              initial={reduce ? false : { rotate: -45, scale: 0.6, opacity: 0 }}
               animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: 45, scale: 0.6, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={reduce ? { opacity: 0 } : { rotate: 45, scale: 0.6, opacity: 0 }}
+              transition={{ duration: reduce ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
             >
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
             </motion.svg>
@@ -148,10 +149,10 @@ export function AnimatedThemeToggler({ className = '' }: { className?: string })
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              initial={{ rotate: 45, scale: 0.6, opacity: 0 }}
+              initial={reduce ? false : { rotate: 45, scale: 0.6, opacity: 0 }}
               animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: -45, scale: 0.6, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={reduce ? { opacity: 0 } : { rotate: -45, scale: 0.6, opacity: 0 }}
+              transition={{ duration: reduce ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
             >
               <circle cx="12" cy="12" r="5" />
               <line x1="12" y1="1" x2="12" y2="3" />

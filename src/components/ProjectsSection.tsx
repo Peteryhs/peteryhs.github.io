@@ -1,13 +1,13 @@
-import { type MouseEvent, type ComponentType } from 'react'
+import { type MouseEvent, type ComponentType, useEffect, useRef } from 'react'
 import { BlurFade } from './BlurFade'
 import { SunSystemsOrbit } from './SunSystemsOrbit'
-import { SunSystemsLogo } from './SunSystemsLogo'
 import { AIDetectorMatrix } from './AIDetectorMatrix'
 import { AgenticRoutingTree } from './AgenticRoutingTree'
 import { HermesStarsBackdrop } from './HermesStarsBackdrop'
+import { ProjectsContinuum } from './ProjectsContinuum'
 import { projectsData, type ProjectItem } from '../content/projects'
 import { useGitHubStars } from '../hooks/useGitHubStars'
-import { setProjectHover, useIsProjectHovered } from '../hooks/projectHover'
+import { clearProjectHover, setProjectHover, useIsProjectHovered } from '../hooks/projectHover'
 import { openProject, projectHref } from '../hooks/useRoute'
 import { PixelTip } from './PixelTip'
 import { HeadingGrowth } from './HeadingGrowth'
@@ -119,6 +119,9 @@ export function getMarketplaceLabel(url: string): string {
   return 'Marketplace Tool'
 }
 
+// Touch taps synthesize mouseenter/leave; only real hover and keyboard focus drive the backdrops.
+const isTouchLike = () => window.matchMedia('(hover: none), (pointer: coarse)').matches
+
 export function ProjectCard({
   project,
   className = '',
@@ -148,9 +151,15 @@ export function ProjectCard({
         project.slug === 'sun-systems' || project.slug === 'ai-detector' ? 'card-has-hover-logo' : ''
       } ${className}`}
       onMouseMove={handleMouseMove}
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
-      onFocusCapture={() => onHoverChange?.(true)}
+      onMouseEnter={() => {
+        if (!isTouchLike()) onHoverChange?.(true)
+      }}
+      onMouseLeave={() => {
+        if (!isTouchLike()) onHoverChange?.(false)
+      }}
+      onFocusCapture={(event) => {
+        if ((event.target as Element).matches(':focus-visible')) onHoverChange?.(true)
+      }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) onHoverChange?.(false)
       }}
@@ -173,9 +182,15 @@ export function ProjectCard({
             {project.slug === 'sun-systems' && (
               <span className="project-title-logo-swap" aria-hidden="true">
                 <img
+                  src={`${import.meta.env.BASE_URL}assets/ss-lockup-dark.svg`}
+                  alt="Sun Systems"
+                  className="project-title-wordmark-img is-light-logo"
+                  draggable={false}
+                />
+                <img
                   src={`${import.meta.env.BASE_URL}assets/ss-lockup-white.svg`}
                   alt="Sun Systems"
-                  className="project-title-wordmark-img"
+                  className="project-title-wordmark-img is-dark-logo"
                   draggable={false}
                 />
               </span>
@@ -192,15 +207,17 @@ export function ProjectCard({
             )}
           </div>
 
-          {/* GitHub Stars (Muted GitHub style; hidden when unavailable to avoid dead placeholder dashes) */}
-          {(stars.count !== null || stars.status === 'loading') && (
-            <a className="project-card-star-count-wrap" href={`${project.links.github}/stargazers`}
-              target="_blank" rel="noopener noreferrer" title={starLabel} aria-label={starLabel}
-              aria-busy={stars.status === 'loading'}>
-              <StarIcon />
-              <span className="project-star-count">{stars.count === null ? '…' : formatStars(stars.count)}</span>
-            </a>
-          )}
+          <div className="project-card-header-meta">
+            {/* GitHub Stars (Muted GitHub style; hidden when unavailable to avoid dead placeholder dashes) */}
+            {(stars.count !== null || stars.status === 'loading') && (
+              <a className="project-card-star-count-wrap" href={`${project.links.github}/stargazers`}
+                target="_blank" rel="noopener noreferrer" title={starLabel} aria-label={starLabel}
+                aria-busy={stars.status === 'loading'}>
+                <StarIcon />
+                <span className="project-star-count">{stars.count === null ? '…' : formatStars(stars.count)}</span>
+              </a>
+            )}
+          </div>
         </div>
 
         {/* Narrative Description */}
@@ -286,14 +303,21 @@ const hoverHandlers: Record<string, (isHovered: boolean) => void> = Object.fromE
   projectsData.map((project) => [project.slug, (isHovered: boolean) => setProjectHover(project.slug, isHovered)])
 )
 
-export function ProjectsGrid({ isExpanded = false }: { isExpanded?: boolean }) {
+export function ProjectsBackdropStage() {
   return (
-    <>
+    <div className="projects-backdrop-stage" aria-hidden="true">
+      <ProjectsContinuum />
       <HoverBackdrop slug="sun-systems" Backdrop={SunSystemsOrbit} />
       <HoverBackdrop slug="ai-detector" Backdrop={AIDetectorMatrix} />
       <HoverBackdrop slug="openwebui-agentic-tooling" Backdrop={AgenticRoutingTree} />
       <HoverBackdrop slug="hermes-contributions" Backdrop={HermesStarsBackdrop} />
+    </div>
+  )
+}
 
+export function ProjectsGrid({ isExpanded = false }: { isExpanded?: boolean }) {
+  return (
+    <>
       <div className={`projects-grid ${isExpanded ? 'is-expanded-view' : ''}`}>
         {projectsData.map((project, idx) => (
           <BlurFade
@@ -303,10 +327,7 @@ export function ProjectsGrid({ isExpanded = false }: { isExpanded?: boolean }) {
             yOffset={10}
             inViewMargin="-40px"
           >
-            <ProjectCard
-              project={project}
-              onHoverChange={hoverHandlers[project.slug]}
-            />
+            <ProjectCard project={project} onHoverChange={hoverHandlers[project.slug]} />
           </BlurFade>
         ))}
       </div>
@@ -315,8 +336,25 @@ export function ProjectsGrid({ isExpanded = false }: { isExpanded?: boolean }) {
 }
 
 export function ProjectsSection() {
+  const sectionRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) clearProjectHover()
+    })
+    observer.observe(section)
+    return () => {
+      observer.disconnect()
+      clearProjectHover()
+    }
+  }, [])
+
   return (
-    <section className="longform-section projects-section" id="projects" aria-labelledby="projects-heading">
+    <div className="projects-section-outer">
+      <ProjectsBackdropStage />
+      <section ref={sectionRef} className="longform-section projects-section" id="projects" aria-labelledby="projects-heading">
       <BlurFade delay={0.06} duration={0.5} yOffset={10}>
         <h2 id="projects-heading" className="longform-heading">
           <HeadingGrowth material="water">Projects</HeadingGrowth>
@@ -325,6 +363,7 @@ export function ProjectsSection() {
 
       <ProjectsGrid />
     </section>
+    </div>
   )
 }
 

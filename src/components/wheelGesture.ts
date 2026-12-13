@@ -7,7 +7,7 @@
 // page up longer than a gentle one. The coast that follows is swallowed until a
 // real pause or a clear new push.
 
-export type WheelAction = 'pull' | 'release' | 'swallow'
+export type WheelAction = 'pull' | 'release' | 'swallow' | 'hold'
 
 export const WHEEL_GESTURE_GAP = 110 // ms of silence that ends a gesture
 const COAST_RUN = 5 // consecutive smooth non-increasing deltas that mark a coast
@@ -16,6 +16,7 @@ const COAST_DROP = 0.9 // and the delta has started falling from the peak
 const COAST_MAX_INTERVAL = 40 // momentum events arrive at frame cadence
 const NEW_PUSH_RATIO = 1.3 // a coast never grows; growth means fingers again
 const NEW_PUSH_MIN = 3 // px, ignores rounding jitter at the tail
+const STEADY_MS = 80 // a coast can round to the same delta for a few frames
 
 export class WheelGestureTracker {
   private lastT = -Infinity
@@ -23,6 +24,7 @@ export class WheelGestureTracker {
   private peak = 0
   private run = 0
   private swallowing = false
+  private lastDrop = 0
 
   reset() {
     this.lastT = -Infinity
@@ -41,11 +43,15 @@ export class WheelGestureTracker {
     }
 
     if (this.swallowing) {
-      if (delta > prev * NEW_PUSH_RATIO && delta - prev >= NEW_PUSH_MIN) {
+      if (delta < prev) this.lastDrop = t
+      const steady = t - this.lastDrop >= STEADY_MS
+      if ((delta > prev * NEW_PUSH_RATIO && delta - prev >= NEW_PUSH_MIN) || (steady && delta >= NEW_PUSH_MIN)) {
         this.begin(t, delta)
         return 'pull'
       }
-      return 'swallow'
+      // A very light sustained scroll should keep the page lifted without
+      // counting the rounded tail of a flick towards the footer.
+      return steady ? 'hold' : 'swallow'
     }
 
     // A coast shrinks every frame. Equal deltas (steady finger, mouse wheel ticks,
@@ -58,6 +64,7 @@ export class WheelGestureTracker {
     // No time limit: as long as the user keeps scrolling, the page stays stretched.
     if (this.run >= COAST_RUN && delta < this.peak * COAST_DROP) {
       this.swallowing = true
+      this.lastDrop = t
       return 'release'
     }
     return 'pull'

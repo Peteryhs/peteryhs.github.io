@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { motion } from 'motion/react'
 
 interface CameraDevice {
   id: string
@@ -573,21 +572,21 @@ export function CameraGearDock({
         {GEAR_DEVICES.map((device) => {
           const isSelected = activeDevice === device.id
           return (
-            <motion.div
+            <button
               key={device.id}
+              type="button"
               className={`gear-device-item ${isSelected ? 'is-active' : ''}`}
-              whileHover={{ y: -2 }}
-              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              aria-pressed={isSelected}
               onClick={(e) => {
                 e.stopPropagation()
                 setActiveDevice(isSelected ? null : device.id)
               }}
             >
-              <div className="gear-vector-box" title={device.name}>
+              <span className="gear-vector-box" title={device.name}>
                 <GearDeviceIcon id={device.id} className="device-icon" />
-              </div>
+              </span>
               <span className="gear-device-label">{device.label}</span>
-            </motion.div>
+            </button>
           )
         })}
       </div>

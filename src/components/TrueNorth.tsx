@@ -148,7 +148,7 @@ export function TrueNorthTimeline({
               onClick={() => {
                 onHoverYear?.(item.year)
                 if (filterKey) {
-                  document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  document.getElementById('projects')?.scrollIntoView({ block: 'start' })
                 }
               }}
             >

@@ -18,10 +18,10 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'openwebui-agentic-tooling',
     name: 'OpenWebUI Agentic Tooling Suite',
-    tagline: 'Autonomous tool routing for the self-hosted AI platform',
+    tagline: 'Automatic tool routing and deep search plugins for Open WebUI',
     repo: 'ShaoRou459/OpenWebUI-Agentic-Tooling',
     description:
-      'A plugin suite that turns OpenWebUI from a chat interface into an autonomous agent. It auto-routes queries to dedicated tools like image generation, vision, code execution, and a custom-built deep research agent. 1,000+ combined community deployments to servers across two marketplace listings.',
+      'I built two plugins for Open WebUI so users stop picking tools by hand. Auto Tool Selector reads each prompt with recent chat history and routes it to code execution, image generation, vision, or search. Exa Agentic Search adjusts its own search depth for harder questions, and the pair has 1,064+ downloads on the OpenWebUI marketplace.',
     stats: {
       'Combined Downloads': '1,064+',
       Releases: '6',
@@ -40,10 +40,10 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'ai-detector',
     name: 'AI Detector, Probably',
-    tagline: 'Custom AI-text detector, reproduced and extended from published research',
+    tagline: 'AI-text detector built from the Pangram paper on public data',
     repo: 'anaqvi02/we-have-pangram-at-home',
     description:
-      'A custom AI-text detector built from only public data, extending the Pangram classifier approach as a first-ever language model training project with significantly less cost. Reaches 93.4% on a benchmark of 4,000 unseen essays and 89% on the RAID benchmark built from untrained generators, trained end to end on a single H100.',
+      'For my first language model training run, I reproduced the Pangram detector using public datasets and a single H100. Each round mines the human essays DeBERTa-v3-large misclassifies as AI and pairs them with their nearest AI neighbor in an index instead of generating fresh mirrors. After three epochs (~90 minutes), it hits 93.4% ROC-AUC on 4,000 unseen essays and 89.0% on RAID models outside its training set.',
     stats: {
       'Unseen Essays': '93.4%',
       'RAID Benchmark': '89.0%',
@@ -55,7 +55,7 @@ export const projectsData: ProjectItem[] = [
       'In-Domain Validation': 'Held-out split from the same sources it trained on',
     },
     notes:
-      'Adversarial attacks cost ~8 ROC-AUC points and roughly double false positives (12% to 27% at 80% recall), expected without adversarial training.',
+      'Adversarial attacks drop ROC-AUC by ~8 points and push false positives from 12% to 27% at 80% recall, which is expected without adversarial training.',
     links: {
       github: 'https://github.com/anaqvi02/we-have-pangram-at-home',
     },
@@ -66,7 +66,7 @@ export const projectsData: ProjectItem[] = [
     tagline: 'Hybrid homelab fleet, home origin + cloud edge',
     repo: 'Peteryhs/Server',
     description:
-      'A hybrid homelab fleet featuring one origin server and one edge VPS. Running 20+ self-hosted containers across 13TB of storage for family and friends. Custom-built edge network using Cloudflare, a blind proxy, and CrowdSec to ensure data safety.',
+      'I run 20+ Docker services across a repaired HP laptop at home (Casa) and a Racknerd VPS for family and friends, backed by 13 TB of storage. Light apps like Open WebUI sit behind Cloudflare Tunnels, while heavy photo and file traffic for Immich and Nextcloud passes through a Layer 4 blind proxy with TLS passthrough and CrowdSec so the VPS cannot read the data.',
     stats: {
       Storage: '13 TB',
       Containers: '20+',
@@ -84,10 +84,10 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'hermes-contributions',
     name: 'Contributions to Hermes Agent',
-    tagline: 'Security and UX work on the open-source AI agent framework',
+    tagline: 'Security, reliability, and UI pull requests for Hermes Agent',
     repo: 'NousResearch/hermes-agent',
     description:
-      'A contributor to Hermes Agent, one of the most popular open-source AI agent frameworks. My PRs focus on data security, reliability, and UI/UX design. Upstream code I shipped stops secrets from leaking through terminal output.',
+      'I shipped four upstream pull requests to Nous Research\u2019s open-source Hermes Agent. One stops secret environment variables from leaking into terminal output across code-execution modes; two fix venv interpreter resolution in the generated desktop launcher; and the fourth aligns the dashboard login screen with the main site.',
     stats: {
       'Pull Requests Upstream': '4',
     },

@@ -1,11 +1,13 @@
 import { projectsData } from '../content/projects'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
 export function CompactProjectsGrid() {
+  const reduce = useReducedMotion()
+
   const handleScrollToProject = (slug: string) => {
     const el = document.getElementById(`project-${slug}`) || document.getElementById('projects')
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      el.scrollIntoView({ block: 'start' })
     }
   }
 
@@ -23,9 +25,9 @@ export function CompactProjectsGrid() {
         <motion.article
           key={project.slug}
           className="bento-card compact-project-card"
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
+          transition={reduce ? { duration: 0 } : { duration: 0.28, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => handleScrollToProject(project.slug)}
           onMouseMove={handleMouseMove}
           role="button"

@@ -18,6 +18,7 @@ export const SECRETS = [
   { id: 'palette', name: 'Found the palette', where: 'Anywhere' },
   { id: 'summit', name: 'Planted a flag', where: 'Experience' },
   { id: 'levelup', name: 'Levelled up', where: 'Contact' },
+  { id: 'endpoem', name: 'Woke up from the dream', where: 'Past the very bottom' },
 ] as const
 
 export type SecretId = (typeof SECRETS)[number]['id']

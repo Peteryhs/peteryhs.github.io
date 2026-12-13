@@ -1,7 +1,8 @@
 import { CategoryIcon, type IconKind } from './CategoryIcon'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { discover } from '../hooks/secrets'
+import { writeClipboard } from '../hooks/clipboard'
 import { createPortal } from 'react-dom'
 import { projectsData } from '../content/projects'
 import { resumeUrl, topicById, type TopicId } from '../content/site'
@@ -20,7 +21,7 @@ interface Command {
   keywords?: string
   icon: ReactNode
   external?: boolean
-  run: () => void
+  run: () => void | Promise<void>
 }
 
 const isMac = () =>
@@ -107,11 +108,29 @@ const PROJECT_ICON: Record<string, IconKind> = {
   'hermes-contributions': 'utilities',
 }
 
+/** The leaving layer stays mounted for its exit animation but is inert and hidden from assistive tech. */
+function PaletteLayer({ children, close }: { children: ReactNode; close: () => void }) {
+  const present = useIsPresent()
+  return (
+    <div
+      className="cmdk-overlay"
+      inert={!present}
+      aria-hidden={!present}
+      onPointerDown={(e) => e.target === e.currentTarget && close()}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
+  // The blur-in intro plays once per open; filtering or arrowing straight away shows rows immediately.
+  const [intro, setIntro] = useState(true)
+  const toastTimer = useRef(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const restoreFocus = useRef<HTMLElement | null>(null)
@@ -121,9 +140,11 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
   const close = useCallback(() => setOpen(false), [])
 
   const flash = useCallback((text: string) => {
+    window.clearTimeout(toastTimer.current)
     setToast(text)
-    window.setTimeout(() => setToast((t) => (t === text ? null : t)), 1600)
+    toastTimer.current = window.setTimeout(() => setToast(null), 1600)
   }, [])
+  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
 
   const commands = useMemo<Command[]>(() => {
     const introTopics: TopicId[] = ['about', 'waterloo', 'compeng', 'watcloud', 'hacktheridge', 'projects', 'systems', 'ml', 'electronics', 'minecraft', 'photography']
@@ -132,7 +153,7 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
       ? [{ id: 'resume', group: 'Elsewhere', label: 'Résumé', hint: 'PDF', keywords: 'cv resume pdf', icon: icons.arrow, external: true, run: () => openExternal(resume) }]
       : []
     return [
-      { id: 'top', group: 'Jump to', label: 'Top', keywords: 'home intro start', icon: icons.up, run: () => onHome(() => window.scrollTo({ top: 0, behavior: 'smooth' })) },
+      { id: 'top', group: 'Jump to', label: 'Top', keywords: 'home intro start', icon: icons.up, run: () => onHome(() => window.scrollTo({ top: 0 })) },
       { id: 'sec-about', group: 'Jump to', label: 'About', keywords: 'bento profile', icon: icons.hash, run: () => scrollToId('about') },
       { id: 'sec-experience', group: 'Jump to', label: 'Experience', keywords: 'watcloud hack the ridge work timeline compass', icon: icons.hash, run: () => scrollToId('experience') },
       { id: 'sec-projects', group: 'Jump to', label: 'Projects', keywords: 'work', icon: icons.hash, run: () => scrollToId('projects') },
@@ -167,16 +188,17 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
 
       {
         id: 'theme', group: 'Actions', label: 'Toggle theme', keywords: 'dark light mode', icon: icons.moon,
-        // Let the palette fade out first so the circular reveal starts from a clean frame.
-        run: () => window.setTimeout(() => document.querySelector<HTMLButtonElement>('.theme-toggle-btn')?.click(), 180),
+        run: () => {
+          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.theme-toggle-btn')?.click())
+        },
       },
       {
         id: 'copy-email', group: 'Actions', label: 'Copy email', hint: EMAIL, keywords: 'clipboard contact', icon: icons.copy,
-        run: () => navigator.clipboard?.writeText(EMAIL).then(() => flash('Email copied')),
+        run: async () => flash((await writeClipboard(EMAIL)) ? 'Email copied' : 'Could not copy email'),
       },
       {
         id: 'copy-link', group: 'Actions', label: 'Copy link to this site', keywords: 'share url clipboard', icon: icons.link,
-        run: () => navigator.clipboard?.writeText('https://peteryhs.com').then(() => flash('Link copied')),
+        run: async () => flash((await writeClipboard('https://peteryhs.com')) ? 'Link copied' : 'Could not copy link'),
       },
     ]
   }, [onOpenTopic, flash])
@@ -194,7 +216,11 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
   // Global shortcut: ⌘K / Ctrl+K toggles, "/" opens when not typing somewhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"]')
+      const target = e.target instanceof Element ? e.target : null
+      const typing = target?.closest('input, textarea, [contenteditable="true"]')
+      // Never open over another modal (the palette's own leaving layer doesn't count).
+      const otherDialog = target?.closest('[role="dialog"]')
+      if (!open && otherDialog && !otherDialog.closest('.cmdk-overlay')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setOpen((o) => !o)
@@ -212,13 +238,16 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
     }
   }, [open])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       discover('palette')
       restoreFocus.current = document.activeElement as HTMLElement | null
       setQuery('')
       setIndex(0)
-      requestAnimationFrame(() => inputRef.current?.focus())
+      setIntro(true)
+      // A command that closed the palette hid its leaving layer; a quick reopen must show it again.
+      document.querySelector<HTMLElement>('.cmdk-overlay')?.style.removeProperty('visibility')
+      inputRef.current?.focus()
     } else {
       restoreFocus.current?.focus?.({ preventScroll: true })
     }
@@ -233,11 +262,13 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
 
   const runCommand = (cmd: Command | undefined) => {
     if (!cmd) return
+    inputRef.current?.closest<HTMLElement>('.cmdk-overlay')?.style.setProperty('visibility', 'hidden')
     close()
-    cmd.run()
+    void cmd.run()
   }
 
   const onInputKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') setIntro(false)
     if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
       e.preventDefault()
       setIndex((i) => (results.length ? (i + 1) % results.length : 0))
@@ -258,9 +289,9 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
   // Render grouped, preserving the ranked order within the flat index.
   let lastGroup: Group | null = null
   const rows: ReactNode[] = []
-  // Stagger slot for the blur-fade entrance; only the first screenful waits.
+  // Stagger slot for the blur-in intro; only the first screenful waits.
   let slot = 0
-  const stagger = () => ({ '--cmdk-i': Math.min(slot++, 14) }) as React.CSSProperties
+  const stagger = () => ({ '--cmdk-i': Math.min(slot++, 8) }) as React.CSSProperties
   results.forEach((cmd, i) => {
     if (!query.trim() && cmd.group !== lastGroup) {
       rows.push(<div key={`g-${cmd.group}`} className="cmdk-group" role="presentation" style={stagger()}>{cmd.group}</div>)
@@ -275,7 +306,7 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
         data-index={i}
         className={`cmdk-item${i === index ? ' is-selected' : ''}`}
         style={stagger()}
-        onPointerMove={() => i !== index && setIndex(i)}
+        onPointerMove={(e) => e.pointerType !== 'touch' && i !== index && setIndex(i)}
         onClick={() => runCommand(cmd)}
       >
         {i === index && (
@@ -298,68 +329,73 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
     <>
       <AnimatePresence>
         {open && (
-          <motion.div
-            key="cmdk"
-            className="cmdk-overlay"
-            initial={{ opacity: 1 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 1, transition: { duration: 0.24 } }}
-            onPointerDown={(e) => e.target === e.currentTarget && close()}
-            onWheel={(e) => e.target === e.currentTarget && e.preventDefault()}
-          >
+          <PaletteLayer key="cmdk" close={close}>
             {/* Scrim is a sibling of the panel, not its parent, so the panel's own
                 backdrop blur still sees the page instead of an isolated layer. */}
             <motion.div
               className="cmdk-scrim"
               aria-hidden="true"
-              initial={{ opacity: 0 }}
+              initial={reduceMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0.22, ease } }}
-              transition={{ duration: 0.3, ease }}
+              exit={{ opacity: 0, transition: { duration: reduceMotion ? 0 : 0.16, ease } }}
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease }}
             />
             <motion.div
               className="cmdk-panel"
               role="dialog"
               aria-modal="true"
               aria-label="Command palette"
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98, filter: 'blur(8px)' }}
-              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.985, filter: 'blur(6px)', transition: { duration: 0.2, ease } }}
-              transition={{ duration: 0.45, ease }}
+              data-intro={intro}
+              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98, filter: 'blur(8px)' }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+              exit={
+                reduceMotion
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : { opacity: 0, y: 6, scale: 0.985, filter: 'blur(6px)', transition: { duration: 0.16, ease } }
+              }
+              transition={{ duration: reduceMotion ? 0 : 0.35, ease }}
+              // Keep focus where it is (the input) when clicking rows, so keys and Escape keep working.
+              onMouseDown={(e) => {
+                if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+              }}
             >
-              <div className="cmdk-search">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.5-3.5" />
-                </svg>
-                <input
-                  ref={inputRef}
-                  className="cmdk-input"
-                  placeholder="Jump to a section, project, or link…"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={onInputKey}
-                  role="combobox"
-                  aria-expanded="true"
-                  aria-controls="cmdk-list"
-                  aria-activedescendant={results[index] ? `cmdk-item-${results[index].id}` : undefined}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <kbd className="cmdk-kbd">esc</kbd>
-              </div>
+            <div className="cmdk-search">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                ref={inputRef}
+                className="cmdk-input"
+                aria-label="Search commands"
+                placeholder="Search commands"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setIntro(false)
+                }}
+                onKeyDown={onInputKey}
+                role="combobox"
+                aria-expanded="true"
+                aria-controls="cmdk-list"
+                aria-activedescendant={results[index] ? `cmdk-item-${results[index].id}` : undefined}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <kbd className="cmdk-kbd">esc</kbd>
+            </div>
 
-              <div ref={listRef} id="cmdk-list" className="cmdk-list" role="listbox">
-                {rows.length ? rows : <div className="cmdk-empty" key="empty">Nothing matches “{query}”</div>}
-              </div>
+            <div ref={listRef} id="cmdk-list" className="cmdk-list" role="listbox">
+              {rows.length ? rows : <div className="cmdk-empty" key="empty" style={stagger()}>Nothing matches “{query}”</div>}
+            </div>
 
-              <div className="cmdk-footer" aria-hidden="true">
-                <span><kbd className="cmdk-kbd">↑</kbd><kbd className="cmdk-kbd">↓</kbd> navigate</span>
-                <span><kbd className="cmdk-kbd">↵</kbd> open</span>
-                <span className="cmdk-footer-brand"><kbd className="cmdk-kbd">{mac ? '⌘' : 'Ctrl'}</kbd><kbd className="cmdk-kbd">K</kbd></span>
-              </div>
+            <div className="cmdk-footer" aria-hidden="true">
+              <span><kbd className="cmdk-kbd">↑</kbd><kbd className="cmdk-kbd">↓</kbd> navigate</span>
+              <span><kbd className="cmdk-kbd">↵</kbd> open</span>
+              <span className="cmdk-footer-brand"><kbd className="cmdk-kbd">{mac ? '⌘' : 'Ctrl'}</kbd><kbd className="cmdk-kbd">K</kbd></span>
+            </div>
             </motion.div>
-          </motion.div>
+          </PaletteLayer>
         )}
       </AnimatePresence>
 
@@ -368,10 +404,10 @@ export function CommandPalette({ onOpenTopic }: CommandPaletteProps) {
           <motion.div
             className="cmdk-toast"
             role="status"
-            initial={{ opacity: 0, y: 10, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: 6, filter: 'blur(6px)' }}
-            transition={{ duration: 0.35, ease }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease }}
           >
             {toast}
           </motion.div>

@@ -89,177 +89,26 @@ function DefaultEmailAvatar() {
   )
 }
 
-interface AccountItemProps {
-  username: string
-  url: string
-  avatarUrl: string
-  fallbackAvatarUrl?: string
-  brand?: 'github' | 'linkedin' | 'email'
-}
+const EMAIL = 'contact@mail.peteryhs.com'
+const MAILTO = `mailto:${EMAIL}`
 
-function AccountItem({
-  username,
-  url,
-  avatarUrl,
-  fallbackAvatarUrl,
-  brand = 'github',
-}: AccountItemProps) {
-  const [currentSrc, setCurrentSrc] = useState(avatarUrl)
-  const [hasError, setHasError] = useState(false)
-
-  const handleError = () => {
-    if (fallbackAvatarUrl && currentSrc !== fallbackAvatarUrl) {
-      setCurrentSrc(fallbackAvatarUrl)
-    } else {
-      setHasError(true)
-    }
-  }
-
+export function DiagonalArrowSvg({ className = 'contact-arrow' }: { className?: string }) {
   return (
-    <a
-      href={url}
-      target={url.startsWith('mailto:') ? undefined : '_blank'}
-      rel={url.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-      className="contact-account-link"
-      aria-label={`${brand} profile: ${username}`}
+    <svg
+      className={className}
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
     >
-      <div className="contact-account-avatar">
-        {!hasError ? (
-          <img
-            src={currentSrc}
-            alt={username}
-            className="contact-avatar-img"
-            loading="lazy"
-            onError={handleError}
-          />
-        ) : brand === 'linkedin' ? (
-          <DefaultLinkedInAvatar />
-        ) : brand === 'email' ? (
-          <DefaultEmailAvatar />
-        ) : (
-          <DefaultGithubAvatar />
-        )}
-      </div>
-      <span className="contact-account-name">{username}</span>
-      <span className="contact-account-arrow" aria-hidden="true">↗</span>
-    </a>
-  )
-}
-
-export function GithubContactCard({ standalone = false }: { standalone?: boolean }) {
-  const accounts: AccountItemProps[] = [
-    {
-      username: 'Peteryhs',
-      url: 'https://github.com/Peteryhs',
-      avatarUrl: 'https://github.com/Peteryhs.png',
-    },
-    {
-      username: 'ShaoRou459',
-      url: 'https://github.com/ShaoRou459',
-      avatarUrl: 'https://github.com/ShaoRou459.png',
-    },
-  ]
-
-  return (
-    <BentoCardWrapper
-      id={!standalone ? 'contact-github' : undefined}
-      className="contact-card github-contact-card"
-      standalone={standalone}
-    >
-      <div className="contact-card-inner">
-        {/* Left: Github Brand Title */}
-        <div className="contact-brand-wrap">
-          <h3 className="contact-brand-title">GitHub</h3>
-        </div>
-
-        {/* Vertical Divider */}
-        <div className="contact-card-divider" aria-hidden="true" />
-
-        {/* Right: Account Links Row */}
-        <div className="contact-accounts-row">
-          {accounts.map((account) => (
-            <AccountItem
-              key={account.username}
-              username={account.username}
-              url={account.url}
-              avatarUrl={account.avatarUrl}
-              brand="github"
-            />
-          ))}
-        </div>
-      </div>
-    </BentoCardWrapper>
-  )
-}
-
-export function LinkedInContactCard({ standalone = false }: { standalone?: boolean }) {
-  return (
-    <BentoCardWrapper
-      id={!standalone ? 'contact-linkedin' : undefined}
-      className="contact-card linkedin-contact-card"
-      standalone={standalone}
-    >
-      <div className="contact-card-inner">
-        {/* Left: LinkedIn Brand Title */}
-        <div className="contact-brand-wrap">
-          <h3 className="contact-brand-title">LinkedIn</h3>
-        </div>
-
-        {/* Vertical Divider */}
-        <div className="contact-card-divider" aria-hidden="true" />
-
-        {/* Right: Account Links Row */}
-        <div className="contact-accounts-row">
-          <AccountItem
-            username="Peter Shao"
-            url="https://www.linkedin.com/in/peter-shao-ysh/"
-            avatarUrl={`${import.meta.env.BASE_URL}peter-photo.jpg`}
-            fallbackAvatarUrl="https://github.com/Peteryhs.png"
-            brand="linkedin"
-          />
-        </div>
-      </div>
-    </BentoCardWrapper>
-  )
-}
-
-export function EmailContactCard({ standalone = false }: { standalone?: boolean }) {
-  return (
-    <BentoCardWrapper
-      id={!standalone ? 'contact-email' : undefined}
-      className="contact-card email-contact-card"
-      standalone={standalone}
-    >
-      <div className="contact-card-inner">
-        {/* Left: Email Brand Title */}
-        <div className="contact-brand-wrap">
-          <h3 className="contact-brand-title">Email</h3>
-        </div>
-
-        {/* Vertical Divider */}
-        <div className="contact-card-divider" aria-hidden="true" />
-
-        {/* Right: Account Links Row */}
-        <div className="contact-accounts-row">
-          <AccountItem
-            username="contact@mail.peteryhs.com"
-            url="mailto:contact@mail.peteryhs.com"
-            avatarUrl={`${import.meta.env.BASE_URL}peter-photo.jpg`}
-            fallbackAvatarUrl="https://github.com/Peteryhs.png"
-            brand="email"
-          />
-          {!standalone && (
-            <CopyChip
-              className="contact-copy"
-              value="contact@mail.peteryhs.com"
-              rest="Copy"
-              done="Copied!"
-              label="Copy my email address"
-            />
-          )}
-        </div>
-      </div>
-    </BentoCardWrapper>
+      <path d="M4.5 11.5 11.5 4.5" />
+      <path d="M5.5 4.5h6v6" />
+    </svg>
   )
 }
 
@@ -282,23 +131,214 @@ function DefaultResumeAvatar() {
   )
 }
 
-export function ResumeContactCard({ url }: { url: string }) {
-  const label = 'Peter Shao – résumé (PDF)'
+type ChannelBrand = 'github' | 'linkedin' | 'email' | 'resume'
+
+interface ChannelRowProps {
+  id?: string
+  label: string
+  handle: string
+  href: string
+  brand: ChannelBrand
+  avatarUrl?: string
+  fallbackAvatarUrl?: string
+  avatarAlt?: string
+  external?: boolean
+}
+
+function FallbackAvatar({ brand }: { brand: ChannelBrand }) {
+  if (brand === 'linkedin') return <DefaultLinkedInAvatar />
+  if (brand === 'email') return <DefaultEmailAvatar />
+  if (brand === 'resume') return <DefaultResumeAvatar />
+  return <DefaultGithubAvatar />
+}
+
+function ChannelRow({
+  id,
+  label,
+  handle,
+  href,
+  brand,
+  avatarUrl,
+  fallbackAvatarUrl,
+  avatarAlt = '',
+  external = true,
+}: ChannelRowProps) {
+  const [currentSrc, setCurrentSrc] = useState(avatarUrl)
+  const [hasError, setHasError] = useState(!avatarUrl)
+
+  const handleError = () => {
+    if (fallbackAvatarUrl && currentSrc !== fallbackAvatarUrl) {
+      setCurrentSrc(fallbackAvatarUrl)
+    } else {
+      setHasError(true)
+    }
+  }
+
   return (
-    <BentoCardWrapper id="contact-resume" className="contact-card resume-contact-card">
-      <div className="contact-card-inner">
-        <div className="contact-brand-wrap">
-          <h3 className="contact-brand-title">Résumé</h3>
+    <a
+      id={id}
+      href={href}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noopener noreferrer' : undefined}
+      className="contact-channel-row"
+      data-brand={brand}
+    >
+      <span className="contact-channel-avatar">
+        {!hasError && currentSrc ? (
+          <img
+            src={currentSrc}
+            alt={avatarAlt}
+            className="contact-avatar-img"
+            loading="lazy"
+            onError={handleError}
+          />
+        ) : (
+          <FallbackAvatar brand={brand} />
+        )}
+      </span>
+      <span className="contact-channel-text">
+        <span className="contact-channel-label">{label}</span>
+        <span className="contact-channel-handle">{handle}</span>
+      </span>
+      <DiagonalArrowSvg />
+    </a>
+  )
+}
+
+const GITHUB_MAIN: ChannelRowProps = {
+  label: 'GitHub',
+  handle: '@Peteryhs · main',
+  href: 'https://github.com/Peteryhs',
+  brand: 'github',
+  avatarUrl: 'https://github.com/Peteryhs.png',
+  avatarAlt: 'Peteryhs on GitHub',
+}
+
+const GITHUB_PROJECTS: ChannelRowProps = {
+  label: 'GitHub',
+  handle: '@ShaoRou459 · projects',
+  href: 'https://github.com/ShaoRou459',
+  brand: 'github',
+  avatarUrl: 'https://github.com/ShaoRou459.png',
+  avatarAlt: 'ShaoRou459 on GitHub',
+}
+
+const linkedInRow = (): ChannelRowProps => ({
+  label: 'LinkedIn',
+  handle: 'in/peter-shao-ysh',
+  href: 'https://www.linkedin.com/in/peter-shao-ysh/',
+  brand: 'linkedin',
+  avatarUrl: `${import.meta.env.BASE_URL}peter-photo.jpg`,
+  fallbackAvatarUrl: 'https://github.com/Peteryhs.png',
+  avatarAlt: 'Peter Shao on LinkedIn',
+})
+
+const resumeRow = (url: string): ChannelRowProps => ({
+  label: 'Résumé',
+  handle: 'Peter Shao · PDF',
+  href: url,
+  brand: 'resume',
+})
+
+function ChannelCard({
+  id,
+  className,
+  standalone,
+  children,
+}: {
+  id?: string
+  className: string
+  standalone: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <BentoCardWrapper id={id} className={`contact-card contact-channel-card ${className}`} standalone={standalone}>
+      <div className="contact-channels">{children}</div>
+    </BentoCardWrapper>
+  )
+}
+
+export function GithubContactCard({ standalone = false }: { standalone?: boolean }) {
+  return (
+    <ChannelCard className="github-contact-card" standalone={standalone}>
+      <ChannelRow {...GITHUB_MAIN} id={!standalone ? 'contact-github' : undefined} />
+      <ChannelRow {...GITHUB_PROJECTS} />
+    </ChannelCard>
+  )
+}
+
+export function LinkedInContactCard({ standalone = false }: { standalone?: boolean }) {
+  return (
+    <ChannelCard className="linkedin-contact-card" standalone={standalone}>
+      <ChannelRow {...linkedInRow()} id={!standalone ? 'contact-linkedin' : undefined} />
+    </ChannelCard>
+  )
+}
+
+export function EmailContactCard({ standalone = false }: { standalone?: boolean }) {
+  return (
+    <ChannelCard className="email-contact-card" standalone={standalone}>
+      <div className="contact-channel-row contact-channel-row-email">
+        <a
+          id={!standalone ? 'contact-email' : undefined}
+          href={MAILTO}
+          className="contact-channel-email-link"
+          aria-label={`Email: ${EMAIL}`}
+        >
+          <span className="contact-channel-avatar">
+            <DefaultEmailAvatar />
+          </span>
+          <span className="contact-channel-text">
+            <span className="contact-channel-label">Email</span>
+            <span className="contact-channel-handle">{EMAIL}</span>
+          </span>
+        </a>
+        {!standalone && (
+          <CopyChip className="contact-copy" value={EMAIL} rest="Copy" done="Copied!" label="Copy my email address" />
+        )}
+      </div>
+    </ChannelCard>
+  )
+}
+
+export function ResumeContactCard({ url }: { url: string }) {
+  return (
+    <ChannelCard className="resume-contact-card" standalone={false}>
+      <ChannelRow {...resumeRow(url)} id="contact-resume" />
+    </ChannelCard>
+  )
+}
+
+function ContactBoard({ standalone = false }: { standalone?: boolean }) {
+  return (
+    <BentoCardWrapper className="contact-board" standalone={standalone}>
+      <div className="contact-board-grid">
+        <div className="contact-direct">
+          <LocalClock />
+          <div className="contact-direct-body">
+            <p className="contact-lead">
+              Email works best for co-op roles, infra questions, or anything you are building.
+            </p>
+            <CopyChip
+              className="contact-email-link"
+              value={EMAIL}
+              rest={EMAIL}
+              done="Copied!"
+              label="Copy my email address"
+            />
+          </div>
+          <div className="contact-actions">
+            <a href={MAILTO} className="contact-action-primary">
+              <span>Send email</span>
+              <DiagonalArrowSvg />
+            </a>
+          </div>
         </div>
-        <div className="contact-card-divider" aria-hidden="true" />
-        <div className="contact-accounts-row">
-          <a href={url} target="_blank" rel="noopener" className="contact-account-link" aria-label={label}>
-            <div className="contact-account-avatar">
-              <DefaultResumeAvatar />
-            </div>
-            <span className="contact-account-name">{label}</span>
-            <span className="contact-account-arrow" aria-hidden="true">↗</span>
-          </a>
+        <div className="contact-channels">
+          <ChannelRow {...GITHUB_MAIN} id={!standalone ? 'contact-github' : undefined} />
+          <ChannelRow {...GITHUB_PROJECTS} />
+          <ChannelRow {...linkedInRow()} id={!standalone ? 'contact-linkedin' : undefined} />
+          {resumeUrl && <ChannelRow {...resumeRow(resumeUrl)} id={!standalone ? 'contact-resume' : undefined} />}
         </div>
       </div>
     </BentoCardWrapper>
@@ -309,23 +349,15 @@ export function ContactExpandedView() {
   const handleScrollToContact = () => {
     const el = document.getElementById('contact-github') || document.getElementById('contact')
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      el.scrollIntoView({ block: 'start' })
     }
   }
 
   return (
     <div className="contact-expanded-wrap" onClick={handleScrollToContact}>
-      <div className="contact-cards-stack">
-        <BlurFade delay={0.04} duration={0.42} yOffset={8}>
-          <GithubContactCard standalone />
-        </BlurFade>
-        <BlurFade delay={0.08} duration={0.42} yOffset={8}>
-          <LinkedInContactCard standalone />
-        </BlurFade>
-        <BlurFade delay={0.12} duration={0.42} yOffset={8}>
-          <EmailContactCard standalone />
-        </BlurFade>
-      </div>
+      <BlurFade delay={0.04} duration={0.42} yOffset={8}>
+        <ContactBoard standalone />
+      </BlurFade>
     </div>
   )
 }
@@ -338,26 +370,12 @@ export function ContactSection() {
           <h2 id="contact-heading" className="longform-heading" tabIndex={-1}>
             <HeadingGrowth material="xp">Contact</HeadingGrowth>
           </h2>
-          <LocalClock />
         </div>
       </BlurFade>
 
-      <div className="contact-cards-stack">
-        <BlurFade delay={0.12} duration={0.45} yOffset={10}>
-          <GithubContactCard />
-        </BlurFade>
-        <BlurFade delay={0.18} duration={0.45} yOffset={10}>
-          <LinkedInContactCard />
-        </BlurFade>
-        <BlurFade delay={0.24} duration={0.45} yOffset={10}>
-          <EmailContactCard />
-        </BlurFade>
-        {resumeUrl && (
-          <BlurFade delay={0.3} duration={0.45} yOffset={10}>
-            <ResumeContactCard url={resumeUrl} />
-          </BlurFade>
-        )}
-      </div>
+      <BlurFade delay={0.12} duration={0.45} yOffset={10}>
+        <ContactBoard />
+      </BlurFade>
     </section>
   )
 }

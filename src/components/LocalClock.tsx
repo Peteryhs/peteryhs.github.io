@@ -25,12 +25,13 @@ export function LocalClock() {
     <p className="contact-clock">
       <span className="sr-only">{`It is ${now.hour}:${now.minute} for me right now, so I am ${guess}.`}</span>
       <span aria-hidden="true">
+        Waterloo, ON ·{' '}
         <span className="contact-clock-time">
           {now.hour}
           <span className="contact-clock-colon">:</span>
           {now.minute}
         </span>{' '}
-        my time, {guess}
+        · {guess}
       </span>
     </p>
   )

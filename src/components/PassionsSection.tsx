@@ -10,7 +10,7 @@ import { HeadingGrowth } from './HeadingGrowth'
 export function scrollToSection(id: string) {
   const el = document.getElementById(id) || document.getElementById('passions')
   if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.scrollIntoView({ block: 'start' })
   }
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react'
+import { readThemeColors, watchTheme, type ThemeColors } from './themeColors'
 
 export interface StarProps {
   x: number
@@ -20,6 +21,20 @@ export interface StarBackgroundProps {
   running?: boolean
 }
 
+const CONSTELLATION_STARS = 16
+
+function mulberry32(seed: number) {
+  let a = seed
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const STARLIGHT: [number, number, number] = [242, 238, 232]
+
 export const StarsBackground: React.FC<StarBackgroundProps> = ({
   starDensity = 0.00018,
   allStarsTwinkle = true,
@@ -32,6 +47,8 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const starsRef = useRef<StarProps[]>([])
+  const linksRef = useRef<Array<[number, number]>>([])
+  const themeRef = useRef<ThemeColors | null>(null)
   const loopRef = useRef<{ start: () => void; stop: () => void } | null>(null)
 
   useEffect(() => {
@@ -40,6 +57,8 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    themeRef.current = readThemeColors()
     let animationFrameId = 0
     let stopped = true
     let lastW = 0
@@ -47,8 +66,8 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
 
     const initAndResize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-      const width = Math.max(window.innerWidth, canvas.clientWidth || 0, document.documentElement.clientWidth || 0)
-      const height = Math.max(window.innerHeight, canvas.clientHeight || 0, document.documentElement.clientHeight || 0)
+      const width = canvas.clientWidth || window.innerWidth
+      const height = canvas.clientHeight || window.innerHeight
       if (width === lastW && height === lastH) return
       lastW = width
       lastH = height
@@ -58,29 +77,43 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
       const area = width * height
-      const numStars = Math.max(80, Math.floor(area * starDensity))
+      const numStars = Math.max(40, Math.floor(area * starDensity))
 
+      const rand = mulberry32(0x4e6f75 + numStars)
       const newStars: StarProps[] = []
       for (let i = 0; i < numStars; i++) {
-        const shouldTwinkle = allStarsTwinkle || Math.random() < twinkleProbability
+        const shouldTwinkle = !reduceMotion && (allStarsTwinkle || rand() < twinkleProbability)
         newStars.push({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          radius: Math.random() * 0.9 + 0.5,
-          opacity: Math.random() * 0.6 + 0.35,
+          x: rand() * width,
+          y: rand() * height,
+          radius: rand() * 0.9 + 0.6,
+          opacity: rand() * 0.5 + 0.4,
           twinkleSpeed: shouldTwinkle
-            ? minTwinkleSpeed + Math.random() * (maxTwinkleSpeed - minTwinkleSpeed)
+            ? minTwinkleSpeed + rand() * (maxTwinkleSpeed - minTwinkleSpeed)
             : null,
         })
       }
       starsRef.current = newStars
+
+      // A faint constellation among the brightest stars on the right, echoing the routing tree.
+      const picks = newStars
+        .map((star, index) => ({ star, index }))
+        .filter(({ star }) => star.x > width * 0.45)
+        .sort((a, b) => b.star.radius - a.star.radius || a.index - b.index)
+        .slice(0, CONSTELLATION_STARS)
+        .sort((a, b) => a.star.x - b.star.x)
+      const links: Array<[number, number]> = []
+      for (let i = 1; i < picks.length; i++) {
+        const a = picks[i - 1].star
+        const b = picks[i].star
+        if (Math.hypot(a.x - b.x, a.y - b.y) < width * 0.32) links.push([picks[i - 1].index, picks[i].index])
+      }
+      linksRef.current = links
     }
 
     initAndResize()
 
-    const render = () => {
-      if (stopped) return
-
+    const draw = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const w = canvas.width / dpr
       const h = canvas.height / dpr
@@ -88,7 +121,23 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
       ctx.clearRect(0, 0, w, h)
       const stars = starsRef.current
       const now = Date.now() * 0.001
-      ctx.fillStyle = '#ffffff'
+      const theme = themeRef.current ?? readThemeColors()
+      const [r, g, b] = theme.dark ? STARLIGHT : theme.ink
+      const color = `rgb(${r}, ${g}, ${b})`
+      ctx.fillStyle = color
+
+      ctx.globalAlpha = theme.dark ? 0.16 : 0.13
+      ctx.strokeStyle = color
+      ctx.lineWidth = 0.75
+      ctx.beginPath()
+      for (const [from, to] of linksRef.current) {
+        const a = stars[from]
+        const bb = stars[to]
+        if (!a || !bb) continue
+        ctx.moveTo(a.x, a.y)
+        ctx.lineTo(bb.x, bb.y)
+      }
+      ctx.stroke()
 
       for (let i = 0; i < stars.length; i++) {
         const star = stars[i]
@@ -102,12 +151,20 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
         }
       }
       ctx.globalAlpha = 1
+    }
 
+    const render = () => {
+      if (stopped) return
+      draw()
       animationFrameId = requestAnimationFrame(render)
     }
 
     loopRef.current = {
       start: () => {
+        if (reduceMotion) {
+          draw()
+          return
+        }
         if (!stopped) return
         stopped = false
         render()
@@ -125,8 +182,13 @@ export const StarsBackground: React.FC<StarBackgroundProps> = ({
     window.addEventListener('resize', handleResize)
     const ro = new ResizeObserver(handleResize)
     ro.observe(canvas)
+    const unwatchTheme = watchTheme(() => {
+      themeRef.current = readThemeColors()
+      if (reduceMotion) draw()
+    })
 
     return () => {
+      unwatchTheme()
       loopRef.current?.stop()
       loopRef.current = null
       window.removeEventListener('resize', handleResize)

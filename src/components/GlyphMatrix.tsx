@@ -15,7 +15,29 @@ export interface GlyphMatrixProps extends React.HTMLAttributes<HTMLCanvasElement
   fadeBottom?: number
   /** Glyph color (any CSS color string) */
   color?: string
+  /** 'classifier' drifts organic human/AI probability pockets over the field. */
+  mode?: 'default' | 'classifier'
 }
+
+interface Pocket {
+  cx: number
+  cy: number
+  vx: number
+  vy: number
+  radius: number
+  kind: 1 | 2
+  age: number
+  life: number
+}
+
+const HUMAN_RGB: [number, number, number] = [74, 158, 230]
+const AI_RGB: [number, number, number] = [246, 146, 52]
+const POCKET_COUNT = 10
+const POCKET_MIN_LIFE = 2.8
+const POCKET_MAX_LIFE = 6.5
+const HARD_NEGATIVE_RATE = 0.06
+const HARD_NEGATIVE_MS = 450
+const LIT_TIER_BOOST = 3
 
 const NUM_TIERS = 9
 const MIN_ALPHA = 0.04
@@ -50,7 +72,7 @@ function buildGlyphAtlas(
   // Tiers 1 through NUM_TIERS - 1 have subtle escalating opacity
   for (let tier = 1; tier < NUM_TIERS; tier++) {
     const norm = (tier - 1) / (NUM_TIERS - 2)
-    const alpha = (MIN_ALPHA + norm * (MAX_ALPHA - MIN_ALPHA)) * colorAlpha
+    const alpha = Math.min(0.58, (MIN_ALPHA + norm * (MAX_ALPHA - MIN_ALPHA)) * colorAlpha)
     actx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(4)})`
 
     const cy = Math.round(tier * tileH + tileH / 2)
@@ -104,6 +126,7 @@ export function GlyphMatrix({
   interval = 80,
   fadeBottom = 0,
   color = 'var(--ink)',
+  mode = 'default',
   className,
   style,
   ...props
@@ -131,7 +154,13 @@ export function GlyphMatrix({
     let width = 0
     let height = 0
     let tileSize = 0
+    const classifier = mode === 'classifier'
     let atlas: HTMLCanvasElement | null = null
+    let humanAtlas: HTMLCanvasElement | null = null
+    let aiAtlas: HTMLCanvasElement | null = null
+    let states = new Uint8Array(0)
+    let pockets: Pocket[] = []
+    let lastWave = 0
     let atlasKey = ''
     const atlases = new Map<string, HTMLCanvasElement>()
     let charIndices = new Uint16Array(0)
@@ -145,6 +174,70 @@ export function GlyphMatrix({
     }
     const canPaint = () => enabled && !disposed && !document.hidden
 
+    // Drifting probability pockets: state 1 reads as human (blue), 2 as AI (orange).
+    const spawnPocket = (pocket: Pocket | null, fresh: boolean): Pocket => {
+      const life = POCKET_MIN_LIFE + Math.random() * (POCKET_MAX_LIFE - POCKET_MIN_LIFE)
+      const next: Pocket = pocket ?? { cx: 0, cy: 0, vx: 0, vy: 0, radius: 0, kind: 1, age: 0, life }
+      next.cx = Math.random() * cols
+      next.cy = Math.random() * rows
+      next.vx = (Math.random() - 0.5) * 2.4
+      next.vy = (Math.random() - 0.5) * 1.6
+      next.radius = Math.max(4, Math.min(cols, rows) * (0.14 + Math.random() * 0.2))
+      next.kind = Math.random() < 0.5 ? 1 : 2
+      next.life = life
+      next.age = fresh ? Math.random() * life : 0
+      return next
+    }
+    const classify = () => {
+      states = new Uint8Array(total)
+      pockets = Array.from({ length: POCKET_COUNT }, () => spawnPocket(null, true))
+      if (reducedMotion.matches) for (const pocket of pockets) pocket.age = pocket.life * 0.5
+    }
+    const cellHash = (i: number, salt: number) =>
+      (((Math.imul(i + 1, 73856093) ^ Math.imul(salt + 1, 19349663)) >>> 0) % 1000) / 1000
+    const stateAt = (i: number, flipSalt: number) => {
+      const col = i % cols
+      const row = Math.floor(i / cols)
+      let state = 0
+      let best = 0
+      for (const pocket of pockets) {
+        const swell = Math.sin(Math.PI * Math.min(1, pocket.age / pocket.life))
+        const reach = pocket.radius * swell
+        if (reach <= 0) continue
+        const jitter = (cellHash(i, 7) - 0.5) * 0.45 * pocket.radius
+        const closeness = reach - (Math.hypot(col - pocket.cx, row - pocket.cy) + jitter)
+        if (closeness > best) {
+          best = closeness
+          state = pocket.kind
+        }
+      }
+      if (state === 2 && flipSalt >= 0 && cellHash(i, flipSalt) < HARD_NEGATIVE_RATE) return 1
+      return state
+    }
+    const settleAll = () => {
+      for (let i = 0; i < total; i++) states[i] = stateAt(i, -1)
+      lastWave = performance.now()
+    }
+    const advanceWave = () => {
+      const now = performance.now()
+      const dt = Math.min(0.5, (now - lastWave) / 1000)
+      lastWave = now
+      for (const pocket of pockets) {
+        pocket.cx += pocket.vx * dt
+        pocket.cy += pocket.vy * dt
+        pocket.age += dt
+        if (pocket.age >= pocket.life) spawnPocket(pocket, false)
+      }
+      const flipSalt = 100 + Math.floor(now / HARD_NEGATIVE_MS)
+      for (let i = 0; i < total; i++) {
+        const next = stateAt(i, flipSalt)
+        if (next !== states[i]) {
+          states[i] = next
+          drawCell(i, true)
+        }
+      }
+    }
+
     const drawCell = (i: number, erase: boolean) => {
       if (!atlas) return
       const col = i % cols
@@ -153,9 +246,14 @@ export function GlyphMatrix({
       const y = row * tileSize
       if (erase) ctx.clearRect(x, y, tileSize, tileSize)
       const fade = fadeBottom > 0 ? Math.max(0, 1 - (row / rows) * fadeBottom) : 1
-      const tier = Math.round(tiers[i] * fade)
+      let tier = Math.round(tiers[i] * fade)
+      let sheet = atlas
+      if (classifier && states[i] > 0 && tier > 0) {
+        sheet = (states[i] === 1 ? humanAtlas : aiAtlas) ?? atlas
+        tier = Math.min(NUM_TIERS - 1, tier + LIT_TIER_BOOST)
+      }
       if (tier > 0) {
-        ctx.drawImage(atlas, charIndices[i] * tileSize, tier * tileSize,
+        ctx.drawImage(sheet, charIndices[i] * tileSize, tier * tileSize,
           tileSize, tileSize, x, y, tileSize, tileSize)
       }
     }
@@ -192,6 +290,7 @@ export function GlyphMatrix({
           charIndices = new Uint16Array(total)
           tiers = new Uint8Array(total)
           for (let i = 0; i < total; i++) randomizeCell(i)
+          if (classifier) classify()
           colorDirty = true
           redraw = true
         }
@@ -205,14 +304,27 @@ export function GlyphMatrix({
           atlasKey = nextKey
           atlas = atlases.get(nextKey) ?? buildGlyphAtlas(chars, tileSize, tileSize, r, g, b, a, Math.round(tileSize * 0.68))
           atlases.set(nextKey, atlas)
-          if (atlases.size > 3) atlases.delete(atlases.keys().next().value!)
+          if (classifier) {
+            const sheet = (key: string, [hr, hg, hb]: [number, number, number]) => {
+              const cached = atlases.get(key)
+              if (cached) return cached
+              const built = buildGlyphAtlas(chars, tileSize, tileSize, hr, hg, hb, 2.15, Math.round(tileSize * 0.68))
+              atlases.set(key, built)
+              return built
+            }
+            humanAtlas = sheet(`${tileSize}:human`, HUMAN_RGB)
+            aiAtlas = sheet(`${tileSize}:ai`, AI_RGB)
+          }
+          if (atlases.size > 9) atlases.delete(atlases.keys().next().value!)
           redraw = true
         }
       }
       if (redraw) {
+        if (classifier) settleAll()
         ctx.clearRect(0, 0, width, height)
         for (let i = 0; i < total; i++) drawCell(i, false)
       } else if (!reducedMotion.matches && total > 0) {
+        if (classifier) advanceWave()
         const mutations = Math.ceil(total * Math.max(0, Math.min(1, mutationRate)))
         for (let n = 0; n < mutations; n++) {
           const i = Math.floor(Math.random() * total)
@@ -278,11 +390,11 @@ export function GlyphMatrix({
       reducedMotion.removeEventListener('change', onMotion)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [glyphs, cellSize, mutationRate, interval, fadeBottom, color])
+  }, [glyphs, cellSize, mutationRate, interval, fadeBottom, color, mode])
 
   useEffect(() => {
     rendererRef.current?.setActive(active)
-  }, [active, glyphs, cellSize, mutationRate, interval, fadeBottom, color])
+  }, [active, glyphs, cellSize, mutationRate, interval, fadeBottom, color, mode])
 
   return (
     <canvas
