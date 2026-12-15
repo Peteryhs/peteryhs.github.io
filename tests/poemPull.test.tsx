@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BottomBounceEffect } from '../src/components/BottomBounceEffect'
+import { WORD_SCROLL_PX } from '../src/components/endPoemEngine'
 import { hasFound, resetSecrets } from '../src/hooks/secrets'
 
 let sectionTop = 1000
@@ -24,16 +25,11 @@ describe('native End Poem', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewport })
     HTMLElement.prototype.getBoundingClientRect = function () {
-      if (this.classList.contains('bottom-end-poem')) return rect(sectionTop, 900)
-      const offset = parseFloat(this.closest<HTMLElement>('.bottom-end-poem, .bottom-bounce-wrapper')?.style.getPropertyValue('--end-offset') || '0')
-      if (this.classList.contains('bottom-end-poem-inner')) return rect(sectionTop + offset, 500)
-      if (this.classList.contains('end-landscape')) return rect(sectionTop + offset, 900)
-      if (this.classList.contains('end-sun')) return { ...rect(sectionTop + offset + 800, 50), width: 50 }
-      if (this.classList.contains('site-footer')) return rect(sectionTop + offset - 150, 50)
-      if (this.classList.contains('bottom-end-line')) {
-        const index = Array.from(this.parentElement?.children ?? []).indexOf(this)
-        return rect(sectionTop + offset + 80 + index * 80, 24)
-      }
+      if (this.classList.contains('bottom-end-poem')) return rect(sectionTop, parseFloat(this.style.minHeight) || 900)
+      if (this.classList.contains('bottom-end-poem-inner')) return rect(sectionTop, 900)
+      if (this.classList.contains('end-sun')) return { ...rect(sectionTop + 800, 50), width: 50 }
+      if (this.classList.contains('site-footer')) return rect(sectionTop - 150, 50)
+      if (this.classList.contains('bottom-end-line')) return rect(sectionTop + 80, 24)
       if (this.classList.contains('bottom-mega-footer')) return rect(sectionTop + 900, 350)
       return rect(0, 0)
     }
@@ -97,7 +93,7 @@ describe('native End Poem', () => {
     expect(footer).toHaveClass('is-yellow')
   })
 
-  it('cancels any trailing reveal on the first upward scroll event', () => {
+  it('hides the first word immediately when reversing past the start', () => {
     const { container } = mount()
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
     scrollToSection(650)
@@ -128,7 +124,7 @@ describe('native End Poem', () => {
 
   it('holds the revealed words when scrolling stops and reverses with the page', () => {
     const { container } = mount()
-    scrollToSection(650)
+    scrollToSection(600)
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
     expect(first.style.opacity).toBe('1')
     expect(hasFound('bounce')).toBe(true)
@@ -142,120 +138,71 @@ describe('native End Poem', () => {
   it('returns to the same partially glowing words after small or large scroll steps', () => {
     const { container } = mount()
     const painting = () => Array.from(container.querySelectorAll<HTMLElement>('.bottom-end-word'), (word) => word.style.cssText)
-    scrollToSection(609)
+    scrollToSection(565)
     const partial = painting()
     expect(partial.some((style) => style.includes('--word-heat'))).toBe(true)
     expect(hasFound('endpoem')).toBe(false)
-    scrollToSection(709)
-    for (let top = 704; top >= 609; top -= 5) scrollToSection(top)
+    scrollToSection(710)
+    for (let top = 705; top >= 565; top -= 5) scrollToSection(top)
     expect(painting()).toEqual(partial)
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('slows the scene, holds it on release and retraces it exactly without moving the scroll position', () => {
-    const { container } = mount()
-    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
-    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
-    const offset = () => parseFloat(poem.style.getPropertyValue('--end-offset') || '0')
-    const scrollBy = vi.spyOn(window, 'scrollBy')
-    const scrollTo = vi.spyOn(window, 'scrollTo')
-    container.querySelector<HTMLElement>('.bottom-end-poem-inner')!.style.marginBottom = '400px'
-    fireEvent.resize(window)
-    scrollToSection(400)
-    const held = offset()
-    expect(held).toBeGreaterThan(150)
-    expect(held).toBeLessThan(250)
-    expect(wrapper.style.getPropertyValue('--end-offset')).toBe(poem.style.getPropertyValue('--end-offset'))
-    expect(hasFound('endpoem')).toBe(false)
-    fireEvent.touchEnd(window)
-    act(() => { vi.advanceTimersByTime(10000) })
-    expect(offset()).toBe(held)
-    expect(vi.getTimerCount()).toBe(0)
-    scrollToSection(-100)
-    expect(offset()).toBe(400)
-    expect(hasFound('endpoem')).toBe(true)
-    scrollToSection(400)
-    fireEvent.resize(window)
-    expect(offset()).toBe(held)
-    scrollToSection(900)
-    expect(offset()).toBe(0)
-    expect(wrapper.style.translate).toBe('')
-    expect(scrollBy).not.toHaveBeenCalled()
-    expect(scrollTo).not.toHaveBeenCalled()
-  })
-
-  it('leaves touch scrolling to the browser through reversals and toolbar resizes', () => {
+  it.each(['fine', 'coarse'])('uses native scroll distance alone on a %s pointer', pointer => {
     const media = window.matchMedia
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-      ...media(query), matches: query === '(pointer: coarse)',
+      ...media(query), matches: query === `(pointer: ${pointer})`,
     }))
     const scrollBy = vi.spyOn(window, 'scrollBy')
     const scrollTo = vi.spyOn(window, 'scrollTo')
     const { container } = mount()
     const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
-    const inner = container.querySelector<HTMLElement>('.bottom-end-poem-inner')!
     const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-word')]
-    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
-    const track = wrapper.parentElement!
-    expect(poem.style.getPropertyValue('--pin-rise')).toBe('480px')
-    expect(track.style.getPropertyValue('--pin-rise')).toBe('480px')
-    for (const [top, height] of [[610, 800], [405, 856], [560, 856], [610, 800]]) {
-      sectionTop = top
-      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
-      fireEvent.resize(window)
-      fireEvent.scroll(window)
-      expect(wrapper.style.translate).toBe('')
-      // The page offset is for anchor navigation only. Both sticky boxes
-      // move upwards in lockstep, with no individual paragraph offsets.
-      expect(poem.style.getPropertyValue('--end-offset')).toBe('')
-      expect(parseFloat(track.style.getPropertyValue('--rise'))).toBeGreaterThan(0)
-      expect(track.style.getPropertyValue('--rise')).toBe(poem.style.getPropertyValue('--rise'))
-      expect(inner.style.translate).toBe('')
-      expect(words.every(word => !word.style.translate || parseFloat(word.style.translate.split(' ')[1]) <= 10)).toBe(true)
-      expect(vi.getTimerCount()).toBe(0)
-    }
-    expect(words[0].style.opacity).toBe('1')
-    expect(words.at(-1)!.style.opacity).toBe('0')
-    expect(scrollBy).not.toHaveBeenCalled()
-    expect(scrollTo).not.toHaveBeenCalled()
-  })
-
-  it('reverses the individual touch lifts and holds the partial wave on release', () => {
-    const media = window.matchMedia
-    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-      ...media(query), matches: query === '(pointer: coarse)',
-    }))
-    const { container } = mount()
-    const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-line:first-child .bottom-end-word')]
-    const appearance = () => words.map(({ style }) => [
-      style.translate, style.opacity, style.filter, style.getPropertyValue('--word-heat'),
-    ])
-    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
-    const rise = () => parseFloat(poem.style.getPropertyValue('--rise'))
-    scrollToSection(601)
-    const held = rise()
+    const appearance = () => words.map(word => word.style.cssText)
+    const start = viewport - 80
+    scrollToSection(start)
+    expect(hasFound('bounce')).toBe(false)
+    scrollToSection(start - 3.5 * WORD_SCROLL_PX)
     const partial = appearance()
-    expect(words[0].style.opacity).toBe('1')
+    expect(hasFound('bounce')).toBe(true)
+    expect(words.slice(0, 3).every(word => word.style.opacity === '1')).toBe(true)
     expect(Number(words[3].style.opacity)).toBeGreaterThan(0)
     expect(Number(words[3].style.opacity)).toBeLessThan(1)
-    expect(words[3].style.translate).not.toBe(words[6].style.translate)
-    expect(words[6].style.opacity).toBe('0')
+    expect(words.slice(4).every(word => word.style.opacity === '0')).toBe(true)
     fireEvent.touchEnd(window)
     act(() => { vi.advanceTimersByTime(1000) })
     expect(appearance()).toEqual(partial)
-    scrollToSection(410)
-    expect(rise()).toBeGreaterThan(held)
-    scrollToSection(601)
-    expect(rise()).toBe(held)
+    expect(vi.getTimerCount()).toBe(0)
+    scrollToSection(start - words.length * WORD_SCROLL_PX + 1)
+    expect(hasFound('endpoem')).toBe(false)
+    scrollToSection(start - words.length * WORD_SCROLL_PX)
+    expect(hasFound('endpoem')).toBe(true)
+    expect(words.every(word => word.style.opacity === '1')).toBe(true)
+    expect(wrapper.style.translate).toBe('')
+    expect(wrapper.style.transform).toBe('')
+    scrollToSection(start - 3.5 * WORD_SCROLL_PX)
+    fireEvent.resize(window)
     expect(appearance()).toEqual(partial)
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('holds the word in place when the mobile toolbar changes the visible height', () => {
+    const { container } = mount()
+    const scene = container.querySelector<HTMLElement>('.bottom-ending')!
+    scene.style.minHeight = `${viewport}px`
+    const first = container.querySelector<HTMLElement>('.bottom-end-word')!
+    scrollToSection(viewport - 80 - WORD_SCROLL_PX / 2)
+    const partial = first.style.cssText
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewport + 60 })
+    fireEvent.resize(window)
+    expect(first.style.cssText).toBe(partial)
   })
 
   it('reserves Escape for open dialogs, then returns focus to the original footer', () => {
     const { container } = mount()
     const footer = container.querySelector<HTMLElement>('.site-footer')!
     const scrollBy = vi.spyOn(window, 'scrollBy')
-    container.querySelector<HTMLElement>('.bottom-end-poem-inner')!.style.marginBottom = '400px'
-    fireEvent.resize(window)
     scrollToSection(-300)
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
@@ -288,9 +235,8 @@ describe('native End Poem', () => {
 
   it('discovers the last line and fades the glow as the section ends', () => {
     const { container } = mount()
-    scrollToSection(300)
+    scrollToSection(-4000)
     expect(hasFound('endpoem')).toBe(true)
-    scrollToSection(-100)
     expect(container.querySelector<HTMLElement>('.bottom-end-glow')!.style.opacity).toBe('0')
   })
 

@@ -991,14 +991,7 @@ button.hobbies-ign-badge:focus-visible {
 /* The End: a landscape, the closing lines, and a final full-bleed footer      */
 /* -------------------------------------------------------------------------- */
 
-/* The section reserves the full travel from the start. The scene and the
-   preceding content move together until the last line clears the glow. */
-.bottom-bounce-wrapper .longform-section {
-  scroll-margin-top: calc(2rem + var(--end-offset, 0px));
-}
-
 .bottom-ending {
-  --end-travel: calc(2 * clamp(220px, 50svh, 460px) + var(--end-reading-span, 0px));
   --end-blue: #2662d6;
   --end-yellow: #f2b800;
   --end-ground: var(--end-blue);
@@ -1006,7 +999,7 @@ button.hobbies-ign-badge:focus-visible {
   --end-accent: var(--end-yellow);
   display: flex;
   flex-direction: column;
-  min-height: calc(100svh + var(--end-travel));
+  min-height: 100svh;
 }
 
 .bottom-ending.is-yellow {
@@ -1019,7 +1012,6 @@ button.hobbies-ign-badge:focus-visible {
   --valley-height: clamp(105px, 16.25vw, 220px);
   --sun-size: clamp(38px, 5.4vw, 72px);
   --sun-base: calc(var(--valley-height) * 0.27);
-  --sun-center: calc(var(--sun-base) + var(--sun-size) / 2);
   position: relative;
   isolation: isolate;
   display: flex;
@@ -1150,12 +1142,13 @@ button.hobbies-ign-badge:focus-visible {
 }
 
 .bottom-end-poem-inner {
-  position: relative;
-  margin-bottom: var(--end-travel);
-  translate: 0 var(--end-offset, 0px);
+  /* The page scrolls away normally. Only the poem stays in view while
+     the reader scrolls the remaining distance to the closing footer. */
+  position: sticky;
+  top: max(0px, 100svh - var(--scene-height, 100svh));
   z-index: 2;
-  flex: 1 0 auto;
-  min-height: 64svh;
+  flex: none;
+  min-height: max(64svh, 100svh - var(--footer-height, 32svh));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1163,6 +1156,16 @@ button.hobbies-ign-badge:focus-visible {
   gap: clamp(0.85rem, 2.2svh, 1.6rem);
   padding: clamp(2.5rem, 6vh, 4.5rem) var(--gutter-x) clamp(140px, 19vh, 190px);
   text-align: center;
+}
+
+/* Extend the water into the space freed by a collapsing browser toolbar
+   without shifting the sticky text as the visible height changes. */
+.bottom-end-poem-inner::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: calc(100lvh - 100svh);
+  background: var(--end-ground);
 }
 
 .bottom-end-line {
@@ -1211,48 +1214,9 @@ html.dark .bottom-end-line.is-voice-2 {
   letter-spacing: 0.04em;
 }
 
-/* Pin the preceding page and the whole verse for the same scroll interval.
-   Keep the extra distance outside the text so the gaps never stretch. */
-@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  .bottom-bounce-track,
-  .bottom-ending {
-    --end-travel: clamp(720px, 135svh, 1450px);
-  }
-
-  .bottom-bounce-track {
-    margin-bottom: calc(-1 * (var(--end-travel) + var(--pin-rise, 0px)));
-    pointer-events: none;
-  }
-
-  .bottom-bounce-track::after,
-  .bottom-end-poem::before {
-    content: '';
-    display: block;
-    order: 1;
-    height: calc(var(--end-travel) + var(--pin-rise, 0px));
-    flex: none;
-    pointer-events: none;
-  }
-
-  .bottom-bounce-track > .bottom-bounce-wrapper,
-  .bottom-end-poem-inner {
-    position: sticky;
-    top: calc(100svh - var(--pin-start, 0px) - var(--page-height, 0px));
-    translate: 0 calc(-1 * var(--rise, 0px));
-    pointer-events: auto;
-  }
-
-  .bottom-end-poem-inner {
-    margin-block: 0 calc(-1 * var(--pin-rise, 0px));
-  }
-
-  .bottom-end-glow {
-    order: 2;
-  }
-}
-
 .bottom-end-word {
   display: inline-block;
+  opacity: 0;
   color: color-mix(in srgb, var(--end-voice), light-dark(#e5a124, #fff1b2) calc(var(--word-heat, 0) * 90%));
   text-shadow: 0 0 18px rgb(255 191 73 / calc(var(--word-heat, 0) * 0.85)),
     0 0 7px rgb(255 238 180 / calc(var(--word-heat, 0) * 0.9));
@@ -1263,11 +1227,8 @@ html.dark .bottom-end-line.is-voice-2 {
   flex: none;
   z-index: 3;
   bottom: 0;
-  /* Rest at the sun’s centre in normal flow. Until it arrives, the viewport
-     clips the lower half of the light and the upper half lights the words. */
   height: 180px;
-  margin-top: calc(-180px - var(--sun-center));
-  margin-bottom: var(--sun-center);
+  margin-top: auto;
   translate: 0 50%;
   opacity: 0;
   pointer-events: none;
