@@ -16,10 +16,16 @@ function focusWithoutScrolling(element: HTMLElement | null) {
   if (previous === null) element.addEventListener('blur', () => element.removeAttribute('tabindex'), { once: true })
 }
 
-export function BottomBounceEffect({ children, enableEndPoem = false }: { children: ReactNode; enableEndPoem?: boolean }) {
+interface BottomBounceProps {
+  children: ReactNode
+  enableEndPoem?: boolean
+  siteFooter?: ReactNode
+}
+
+export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter }: BottomBounceProps) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const bounceGlowRef = useRef<HTMLDivElement>(null)
-  const poemRef = useRef<HTMLElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLElement>(null)
   const glowRef = useRef<HTMLDivElement>(null)
   const brandRef = useRef<HTMLDivElement>(null)
@@ -28,19 +34,22 @@ export function BottomBounceEffect({ children, enableEndPoem = false }: { childr
   usePlainBounce(wrapperRef, bounceGlowRef, !enableEndPoem)
 
   useEffect(() => {
-    const poem = poemRef.current
-    const ending = poem?.parentElement
+    const track = trackRef.current
+    const ending = track?.parentElement
     const footer = footerRef.current
     const glow = glowRef.current
     const wrapper = wrapperRef.current
-    const inner = poem?.querySelector<HTMLElement>('.bottom-end-poem-inner')
-    const firstLine = poem?.querySelector<HTMLElement>('.bottom-end-line')
-    const sun = poem?.querySelector<HTMLElement>('.end-sun')
-    if (!enableEndPoem || !sun || !ending || !poem || !inner || !firstLine || !footer || !glow || !wrapper) return
+    const inner = track?.querySelector<HTMLElement>('.bottom-end-poem')
+    const stage = track?.querySelector<HTMLElement>('.bottom-end-stage')
+    const lastLine = track?.querySelector<HTMLElement>('.bottom-end-line.is-wake')
+    const copyright = stage?.querySelector<HTMLElement>('.site-footer')
+    const sun = track?.querySelector<HTMLElement>('.end-sun')
+    if (!enableEndPoem || !sun || !ending || !track || !inner || !stage || !lastLine || !footer || !glow || !wrapper) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const words = Array.from(poem.querySelectorAll<HTMLElement>('.bottom-end-word'))
+    const words = Array.from(track.querySelectorAll<HTMLElement>('.bottom-end-word'))
     let viewport = 0
-    let firstTop = 0
+    let readingHeight = 0
+    let copyrightBottom = 0
     let sunDepth = 0
     let sunSize = 0
     let width = 0
@@ -52,13 +61,13 @@ export function BottomBounceEffect({ children, enableEndPoem = false }: { childr
       if (reduced.matches) return
       // Only measure the section in normal flow. Sticky positioning and
       // individual word lifts never feed back into the scroll distance.
-      const box = poem.getBoundingClientRect()
+      const box = track.getBoundingClientRect()
       const depth = Math.max(0, viewport - box.top)
       if (!depth && !previousDepth && previousProgress >= 0) return
       if (!depth && previousDepth) setTone(randomTone())
       previousDepth = depth
 
-      const progress = lineRiseProgress(depth, firstTop)
+      const progress = lineRiseProgress(depth, readingHeight)
       for (const [index, word] of words.entries()) {
         const p = wordFade(progress, index)
         if (previousProgress >= 0 && p === wordFade(previousProgress, index)) continue
@@ -72,7 +81,7 @@ export function BottomBounceEffect({ children, enableEndPoem = false }: { childr
       }
       previousProgress = progress
 
-      const light = horizonGlow(window.innerHeight - box.top, sunDepth, sunSize, width)
+      const light = horizonGlow(window.innerHeight - box.top - copyrightBottom, sunDepth, sunSize, width)
       glow.style.transform = `scale(${light.scaleX}, ${light.scaleY})`
       glow.style.opacity = String(light.opacity)
 
@@ -91,32 +100,41 @@ export function BottomBounceEffect({ children, enableEndPoem = false }: { childr
       viewport = parseFloat(getComputedStyle(ending).minHeight) || window.innerHeight
       footerHeight = footer.getBoundingClientRect().height || 1
       inner.style.setProperty('--footer-height', `${footerHeight}px`)
+      const stageTop = stage.getBoundingClientRect().top
+      copyrightBottom = copyright ? copyright.getBoundingClientRect().bottom - stageTop : 0
+      // Pin the copyright and verse together, leaving room for the edge light.
+      readingHeight = lastLine.getBoundingClientRect().bottom - stageTop + 80
+      stage.style.top = `${viewport - readingHeight}px`
+
+      // The sky starts below the viewport until every word has settled.
       const scene = inner.getBoundingClientRect()
-      firstTop = firstLine.getBoundingClientRect().top - scene.top
+      const skyStart = readingHeight + words.length * WORD_SCROLL_PX
+      track.style.setProperty('--scene-height', `${scene.height}px`)
+      track.style.setProperty('--sky-start', `${skyStart}px`)
       const sunBox = sun.getBoundingClientRect()
       sunSize = sunBox.width
-      sunDepth = sunBox.top - scene.top + sunBox.height / 2
+      sunDepth = sunBox.top - track.getBoundingClientRect().top - copyrightBottom + sunBox.height / 2
       width = scene.width
-      inner.style.setProperty('--scene-height', `${scene.height}px`)
-      // Leave one beat to read the final word before the footer enters.
-      poem.style.minHeight = `${firstTop + (words.length + 1) * WORD_SCROLL_PX}px`
       update()
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || reduced.matches || poem.getBoundingClientRect().top >= window.innerHeight) return
+      if (event.key !== 'Escape' || event.defaultPrevented || reduced.matches || !copyright) return
+      const distance = track.getBoundingClientRect().top + copyrightBottom - window.innerHeight
+      if (distance >= 0) return
       if (document.querySelector('[role="dialog"], dialog[open], .cmdk-overlay')) return
-      const siteFooter = wrapper.querySelector<HTMLElement>('.site-footer')
-      if (!siteFooter) return
-      window.scrollBy({ top: siteFooter.getBoundingClientRect().bottom - window.innerHeight, behavior: 'smooth' })
-      focusWithoutScrolling(siteFooter)
+      // Return to the copyright's position in flow, before it became sticky.
+      window.scrollBy({ top: distance, behavior: 'smooth' })
+      focusWithoutScrolling(copyright)
     }
 
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
     observer?.observe(inner)
-    observer?.observe(firstLine)
+    observer?.observe(stage)
+    observer?.observe(lastLine)
     observer?.observe(footer)
     observer?.observe(wrapper)
+    observer?.observe(sun)
     resize()
     window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', resize)
@@ -144,24 +162,29 @@ export function BottomBounceEffect({ children, enableEndPoem = false }: { childr
       {!enableEndPoem && <div ref={bounceGlowRef} className="bottom-overscroll-gradient" aria-hidden="true" style={{ opacity: 0 }} />}
       {enableEndPoem && (
         <div className={`bottom-ending is-${tone}`}>
-          <section ref={poemRef} className="bottom-end-poem" aria-label="Minecraft End Poem by Julian Gough">
-            <div className="bottom-end-poem-inner">
-              {POEM.map(({ line, words }) => (
-                <p key={line.text} className={`bottom-end-line is-voice-${line.voice} is-${line.role}`}>
-                  {words.map((word) => {
-                    const index = wordIndex++
-                    return (
-                      <span key={index}>
-                        <span className="bottom-end-word" data-word-index={index}>{word}</span>{' '}
-                      </span>
-                    )
-                  })}
-                </p>
-              ))}
-              <EndLandscape />
+          <div ref={trackRef} className="bottom-end-track">
+            <div className="bottom-end-stage">
+              <div className="longform-content">
+                <div className="longform-container">{siteFooter}</div>
+              </div>
+              <section className="bottom-end-poem" aria-label="Minecraft End Poem by Julian Gough">
+                {POEM.map(({ line, words }) => (
+                  <p key={line.text} className={`bottom-end-line is-voice-${line.voice} is-${line.role}`}>
+                    {words.map((word) => {
+                      const index = wordIndex++
+                      return (
+                        <span key={index}>
+                          <span className="bottom-end-word" data-word-index={index}>{word}</span>{' '}
+                        </span>
+                      )
+                    })}
+                  </p>
+                ))}
+              </section>
             </div>
+            <EndLandscape />
             <div ref={glowRef} className="bottom-end-glow" aria-hidden="true" />
-          </section>
+          </div>
           <aside ref={footerRef} className={`bottom-mega-footer is-${tone}`} aria-label="Closing footer">
             <div className="bottom-mega-footer-inner">
               <div ref={metaRef} className="bottom-mega-footer-meta">

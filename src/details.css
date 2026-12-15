@@ -1008,7 +1008,20 @@ button.hobbies-ign-badge:focus-visible {
   --end-accent: var(--end-blue);
 }
 
-.bottom-end-poem {
+.bottom-bounce-wrapper .longform-content {
+  padding-bottom: 0;
+}
+
+.bottom-end-stage {
+  position: sticky;
+  z-index: 2;
+}
+
+.bottom-end-stage .longform-content {
+  padding-top: 0;
+}
+
+.bottom-end-track {
   --valley-height: clamp(105px, 16.25vw, 220px);
   --sun-size: clamp(38px, 5.4vw, 72px);
   --sun-base: calc(var(--valley-height) * 0.27);
@@ -1017,7 +1030,8 @@ button.hobbies-ign-badge:focus-visible {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  /* The sticky glow extends above the section as the first pixels enter. */
+  /* Reserve the toolbar height so collapsing it cannot reveal the sky early. */
+  min-height: calc(var(--sky-start) + var(--scene-height) + 100lvh - 100svh);
   overflow: visible;
 }
 
@@ -1028,7 +1042,8 @@ button.hobbies-ign-badge:focus-visible {
   --end-near: light-dark(#617fd4, #41529a);
   --end-water: light-dark(#ffbf79, #e6885e);
   position: absolute;
-  inset: 0;
+  inset: auto 0 0;
+  height: var(--scene-height);
   z-index: -1;
   pointer-events: none;
   background:
@@ -1141,13 +1156,7 @@ button.hobbies-ign-badge:focus-visible {
   .end-sky > use:nth-of-type(3n) { animation-delay: -4s; }
 }
 
-.bottom-end-poem-inner {
-  /* The page scrolls away normally. Only the poem stays in view while
-     the reader scrolls the remaining distance to the closing footer. */
-  position: sticky;
-  top: max(0px, 100svh - var(--scene-height, 100svh));
-  z-index: 2;
-  flex: none;
+.bottom-end-poem {
   min-height: max(64svh, 100svh - var(--footer-height, 32svh));
   display: flex;
   flex-direction: column;
@@ -1156,16 +1165,6 @@ button.hobbies-ign-badge:focus-visible {
   gap: clamp(0.85rem, 2.2svh, 1.6rem);
   padding: clamp(2.5rem, 6vh, 4.5rem) var(--gutter-x) clamp(140px, 19vh, 190px);
   text-align: center;
-}
-
-/* Extend the water into the space freed by a collapsing browser toolbar
-   without shifting the sticky text as the visible height changes. */
-.bottom-end-poem-inner::after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: calc(100lvh - 100svh);
-  background: var(--end-ground);
 }
 
 .bottom-end-line {
@@ -1340,7 +1339,7 @@ html.dark .bottom-end-line.is-voice-2 {
 }
 
 @media (max-width: 719px) {
-  .bottom-end-poem-inner {
+  .bottom-end-poem {
     gap: clamp(0.85rem, 2.4svh, 1.5rem);
     padding-inline: 1.1rem;
     padding-bottom: clamp(124px, 17svh, 164px);
@@ -1396,6 +1395,21 @@ html.dark .bottom-end-line.is-voice-2 {
 
 @media (prefers-reduced-motion: reduce) {
   .bottom-ending {
+    min-height: 0;
+  }
+
+  .bottom-end-stage {
+    position: static;
+  }
+
+  .bottom-end-track {
+    min-height: 0;
+  }
+
+  .bottom-end-poem,
+  .bottom-end-glow,
+  .end-landscape,
+  .bottom-mega-footer {
     display: none;
   }
 

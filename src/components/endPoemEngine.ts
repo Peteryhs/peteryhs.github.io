@@ -4,9 +4,9 @@ export const WORD_SCROLL_PX = 112
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 const smooth = (value: number) => value * value * (3 - 2 * value)
 
-/** Distance since the first line entered the viewport, in words. */
-export function lineRiseProgress(depth: number, firstLineTop: number): number {
-  return Math.max(0, depth - firstLineTop) / WORD_SCROLL_PX
+/** Distance since the verse reached its sticky position, in words. */
+export function lineRiseProgress(depth: number, readingHeight: number): number {
+  return Math.max(0, depth - readingHeight) / WORD_SCROLL_PX
 }
 
 export function wordFade(progress: number, wordIndex: number): number {

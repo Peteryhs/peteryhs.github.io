@@ -37,6 +37,23 @@ import { useRoute } from './hooks/useRoute'
 import { resumeUrl, topicById, type Topic, type TopicId } from './content/site'
 import type { BlockId } from './components/hero/blocks'
 
+function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <FooterGoose />
+      <div className="site-footer-inner">
+        <p className="site-footer-text">
+          © {new Date().getFullYear()} Peter Shao. All rights reserved.
+        </p>
+        <div className="site-footer-tools">
+          <SecretsTracker />
+          <WebringBadge />
+        </div>
+      </div>
+    </footer>
+  )
+}
+
 const ease = [0.16, 1, 0.3, 1] as const
 
 /** Calls `done` once the window has scrolled to the top (or stopped trying); returns a cancel function. */
@@ -360,7 +377,7 @@ export default function App() {
       <CommandPalette onOpenTopic={openTopic} />
       <MagneticCursor />
 
-      <BottomBounceEffect enableEndPoem={route.name === 'home'}>
+      <BottomBounceEffect enableEndPoem={route.name === 'home'} siteFooter={<SiteFooter />}>
         {route.name === 'project' && caseModule && (
           <main className="case-main">
             <caseModule.CaseStudyPage key={route.slug} slug={route.slug} />
@@ -452,19 +469,6 @@ export default function App() {
             <LongFormSection topicId="projects" />
             <LongFormSection topicId="passions" />
             <LongFormSection topicId="contact" />
-
-            <footer className="site-footer">
-              <FooterGoose />
-              <div className="site-footer-inner">
-                <p className="site-footer-text">
-                  © {new Date().getFullYear()} Peter Shao. All rights reserved.
-                </p>
-                <div className="site-footer-tools">
-                  <SecretsTracker />
-                  <WebringBadge />
-                </div>
-              </div>
-            </footer>
           </div>
         </div>
       </BlurFadeDisabled>
