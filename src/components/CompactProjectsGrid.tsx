@@ -44,7 +44,9 @@ export function CompactProjectsGrid() {
           <div className="bento-card-content compact-project-content">
             <div className="compact-project-header">
               <h4 className="compact-project-title">{project.name}</h4>
-              <span className="compact-project-arrow" aria-hidden="true">↗</span>
+              <svg className="compact-project-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8 2v11m-4-4 4 4 4-4" />
+              </svg>
             </div>
             <p className="compact-project-tagline">{project.tagline}</p>
           </div>

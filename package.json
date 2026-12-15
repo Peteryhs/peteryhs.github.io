@@ -6,10 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:html": "tsc -b && node scripts/build-html.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs && vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:poem": "npm run build && node scripts/check-poem-layout.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource/dm-mono": "^5.3.1",
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
     "@vitejs/plugin-react": "latest",
     "motion": "latest",
     "react": "latest",
@@ -22,6 +28,7 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "jsdom": "^31.0.1",
+    "playwright": "^1.66.0",
     "typescript": "latest",
     "vitest": "^5.1.2"
   }

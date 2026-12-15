@@ -31,7 +31,7 @@ export function TopicBlock({ id, expanded, onSelect }: TopicBlockProps) {
       className="tb topic-block"
       data-topic={id}
       data-frame={block.frame}
-      data-magnetic
+      data-magnetic={expanded ? undefined : true}
       aria-expanded={expanded}
       aria-controls={`topic-${id}`}
       aria-label={block.label}

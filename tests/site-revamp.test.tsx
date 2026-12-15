@@ -6,6 +6,7 @@ import { CommandPalette } from '../src/components/CommandPalette'
 import { ContactSection } from '../src/components/ContactSection'
 import { CopyChip } from '../src/components/CopyChip'
 import { BottomBounceEffect } from '../src/components/BottomBounceEffect'
+import { TopicBlock } from '../src/components/hero/TopicBlock'
 import { ProjectsSection } from '../src/components/ProjectsSection'
 import { projectsData } from '../src/content/projects'
 import { END_POEM_LINES } from '../src/content/endPoem'
@@ -43,6 +44,22 @@ vi.stubGlobal(
 
 HTMLCanvasElement.prototype.getContext = () => null
 Element.prototype.scrollIntoView = () => {}
+
+describe('Hero topic frames', () => {
+  it('releases the magnetic cursor while a topic is open and restores it on close', () => {
+    const topic = (expanded: boolean) => (
+      <TopicBlock id="electronics" expanded={expanded} onSelect={() => {}} />
+    )
+    const { rerender } = render(topic(false))
+    const trigger = screen.getByRole('button', { name: 'electronics' })
+    expect(trigger).toHaveAttribute('data-magnetic')
+    rerender(topic(true))
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).not.toHaveAttribute('data-magnetic')
+    rerender(topic(false))
+    expect(trigger).toHaveAttribute('data-magnetic')
+  })
+})
 
 describe('ContactSection', () => {
   it('renders one unified board with direct email and every channel', () => {
@@ -162,7 +179,7 @@ describe('ProjectsSection', () => {
   })
 })
 
-describe('End poem in the bottom bounce', () => {
+describe('End poem and closing footer', () => {
   it('renders the five closing lines word by word when enabled', () => {
     const { container } = render(
       <BottomBounceEffect enableEndPoem>
@@ -170,7 +187,7 @@ describe('End poem in the bottom bounce', () => {
       </BottomBounceEffect>,
     )
     const poem = container.querySelector('.bottom-end-poem') as HTMLElement
-    expect(poem).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('region', { name: /Minecraft End Poem/i })).toBe(poem)
     const lines = [...poem.querySelectorAll('.bottom-end-line')]
     expect(lines).toHaveLength(5)
     expect(lines.map((line) => line.textContent?.replace(/\s+/g, ' ').trim())).toEqual(END_POEM_LINES.map((line) => line.text))
@@ -181,7 +198,7 @@ describe('End poem in the bottom bounce', () => {
     expect(container.querySelector('.bottom-end-poem button')).toBeNull()
   })
 
-  it('renders the mega footer with its info row and no back button', () => {
+  it('renders an accessible closing footer with a return control', () => {
     const { container } = render(
       <BottomBounceEffect enableEndPoem>
         <main>page</main>
@@ -193,11 +210,7 @@ describe('End poem in the bottom bounce', () => {
     expect(mega).toHaveTextContent('PETERYHS')
     expect(mega).toHaveTextContent('Peter Shao')
     expect(mega).toHaveTextContent('Thanks for reading.')
-    expect(mega).toHaveTextContent('Scroll up to return')
-    expect(mega.querySelector('.bottom-mega-footer-back')).toBeNull()
-    expect(mega.querySelector('button')).toBeNull()
-    expect(mega).toHaveAttribute('aria-hidden', 'true')
-    expect(mega.querySelector('.bottom-mega-footer-links')).toBeNull()
+    expect(within(mega).getByRole('button', { name: /back to top/i })).toBeInTheDocument()
     const brand = mega.querySelector('.bottom-mega-footer-brand') as HTMLElement
     expect(brand).toHaveTextContent('PETERYHS.')
     expect(brand.querySelector('.bottom-mega-footer-dot')).toHaveTextContent('.')

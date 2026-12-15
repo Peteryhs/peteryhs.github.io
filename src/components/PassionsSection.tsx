@@ -76,13 +76,10 @@ export function PhotographyCard({
       standalone={standalone}
       onClick={onClick}
     >
-      <h3 className="bento-card-title hobbies-card-title"><CategoryIcon kind="photography" className="category-icon-heading" />Photography &amp; Video Production</h3>
+      <h3 className="bento-card-title hobbies-card-title"><CategoryIcon kind="photography" className="category-icon-heading" />{standalone ? 'Photography & video' : 'Photography & Video Production'}</h3>
       <div className="hobbies-card-paragraphs">
         <p className="passions-body-text hobbies-text-block">
-          Whether I&rsquo;m on a trip or just out for a random walk, I love taking photos and capturing those moments.
-        </p>
-        <p className="passions-body-text hobbies-text-block">
-          Over the years I&rsquo;ve picked up the habit of editing recap videos for major outings, plus a year-in-review cut covering everything that happened.
+          I take my camera on trips and walks around town. I edit my favourite clips into trip recaps and a year-end video.
         </p>
       </div>
     </BentoCardWrapper>
@@ -106,17 +103,12 @@ export function MinecraftCard({
       <h3 className="bento-card-title hobbies-card-title"><CategoryIcon kind="minecraft" className="category-icon-heading" />Minecraft</h3>
       <div className="hobbies-card-paragraphs">
         <p className="passions-body-text hobbies-text-block">
-          I&rsquo;m a big fan of Minecraft. My play style ranges from 1.8 PvP (Bedwars main here) to 26.x SMPs.
-        </p>
-        <p className="passions-body-text hobbies-text-block">
-          I also play a lot of modded, with favorites like Prominence II and DeceasedCraft, and I have experience hosting servers for my friends!
+          I play everything from 1.8 Bed Wars to 26.x survival multiplayer. I host servers for friends and love modpacks like Prominence II and DeceasedCraft.
         </p>
       </div>
       <div className="hobbies-ign-badge-wrapper">
         {onClick ? (
-          <span className="hobbies-ign-badge" title="Minecraft In-Game Name">
-            IGN: Peterfat11
-          </span>
+          <span className="intro-minecraft-name">IGN · Peterfat11</span>
         ) : (
           <CopyChip
             className="hobbies-ign-badge"
@@ -141,7 +133,7 @@ export function PhotographyExpandedView() {
       </BlurFade>
 
       <BlurFade delay={0.08} duration={0.42} yOffset={8}>
-        <CameraGearDock standalone onClick={handleScroll} />
+        <CameraGearDock standalone onClick={() => scrollToSection('hobbies-gear')} />
       </BlurFade>
     </div>
   )

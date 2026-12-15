@@ -66,7 +66,7 @@ function ExpandedSection({ topic }: { topic: Topic }) {
       case 'about':
         return (
           <div className="about-expanded-stack">
-            <ProfileCard />
+            <ProfileCard compact />
             <LanguagesCard autoPlayOnMount />
           </div>
         )
@@ -95,23 +95,9 @@ function ExpandedSection({ topic }: { topic: Topic }) {
           </div>
         )
       case 'electronics':
-        return (
-          <div className="expanded-cards-single">
-            <TrueNorthTimeline filterKey="electronics" />
-          </div>
-        )
       case 'systems':
-        return (
-          <div className="expanded-cards-single">
-            <TrueNorthTimeline filterKey="systems" />
-          </div>
-        )
       case 'ml':
-        return (
-          <div className="expanded-cards-single">
-            <TrueNorthTimeline filterKey="ml" />
-          </div>
-        )
+        return <CompEngFocusCard preview={topic.id} />
       case 'waterloo':
         return (
           <div className="expanded-cards-single">
@@ -121,7 +107,7 @@ function ExpandedSection({ topic }: { topic: Topic }) {
       case 'compeng':
         return (
           <div className="expanded-cards-single">
-            <CompEngFocusCard />
+            <CompEngFocusCard preview="all" />
           </div>
         )
       case 'projects':
@@ -385,11 +371,12 @@ export default function App() {
             is there to morph into. */}
         <main hidden={route.name === 'project'}>
           <header className="intro" id="top">
+            <h1 className="sr-only">Peter Shao</h1>
         <div className="intro-container">
           <div className="intro-group">
             <BlurFade delay={0.06} yOffset={12}>
               <p className="intro-sentence">
-                Hi <WavingHand />, I am{' '}
+                Hi <WavingHand />, I’m{' '}
                 <span className="no-wrap">{block('about')}.</span>
               </p>
             </BlurFade>
@@ -399,8 +386,8 @@ export default function App() {
           <div className="intro-group">
             <BlurFade delay={0.14} yOffset={12}>
               <p className="intro-sentence">
-                A student at the {block('waterloo')} studying{' '}
-                <span className="no-wrap">{block('compeng')}.</span>
+                I study {block('compeng')} <span className="no-wrap">at the</span>{' '}
+                <span className="no-wrap">{block('waterloo')}.</span>
               </p>
             </BlurFade>
             {showAfter('waterloo', 'compeng')}
@@ -409,7 +396,7 @@ export default function App() {
           <div className="intro-group">
             <BlurFade delay={0.22} yOffset={12}>
               <p className="intro-sentence">
-                Currently building infra at <span className="no-wrap">{block('watcloud')},</span> and previously organized{' '}
+                I build infrastructure at {block('watcloud')} and helped run{' '}
                 <span className="no-wrap">{block('hacktheridge')}.</span>
               </p>
             </BlurFade>
@@ -419,7 +406,7 @@ export default function App() {
           <div className="intro-group">
             <BlurFade delay={0.3} yOffset={12}>
               <p className="intro-sentence">
-                I love making {block('projects')} across <span className="no-wrap">{block('systems')},</span> {block('ml')} and{' '}
+                My {block('projects')} span <span className="no-wrap">{block('systems')},</span> {block('ml')} and{' '}
                 <span className="no-wrap">{block('electronics')}.</span>
               </p>
             </BlurFade>
@@ -429,22 +416,21 @@ export default function App() {
           <div className="intro-group">
             <BlurFade delay={0.38} yOffset={12}>
               <p className="intro-sentence">
-                Besides that, I love <span className="no-wrap">{block('minecraft')},</span> {block('photography')} and{' '}
-                <span className="no-wrap">creative tinkering.</span>
+                For fun, I’m into {block('minecraft')} and <span className="no-wrap">{block('photography')}.</span>
               </p>
             </BlurFade>
             {showAfter('minecraft', 'photography', 'passions')}
           </div>
 
-          <div className="intro-group">
+          <div className="intro-group intro-contact">
             <BlurFade delay={0.46} yOffset={12}>
               <p className="intro-sentence">
-                You can spot me on the internet via <span className="no-wrap"><ExternalLink kind="github" />,</span> <span className="no-wrap"><ExternalLink kind="linkedin" />,</span>{' '}
-                <EmailLink />
+                Find me on <ExternalLink kind="github" /> or <span className="no-wrap"><ExternalLink kind="linkedin" />.</span>{' '}
+                <span className="no-wrap">Copy my <EmailLink />{!resumeUrl && '.'}</span>
                 {resumeUrl && (
                   <>
                     {' '}
-                    or grab my <span className="no-wrap"><ExternalLink kind="resume" />.</span>
+                    or <span className="no-wrap">get my <ExternalLink kind="resume" />.</span>
                   </>
                 )}
               </p>

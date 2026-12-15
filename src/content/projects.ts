@@ -14,20 +14,23 @@ export interface ProjectItem {
   }
 }
 
+// The home card and case study charts report the same ROC-AUC percentages.
+export const detectorAuc = { essays: 93.4, clean: 89.2, attacked: 81.0 } as const
+
 export const projectsData: ProjectItem[] = [
   {
     slug: 'openwebui-agentic-tooling',
-    name: 'OpenWebUI Agentic Tooling Suite',
-    tagline: 'Automatic tool routing and deep search plugins for Open WebUI',
+    name: 'Open WebUI Agentic Tooling Suite',
+    tagline: 'Automatic tool selection and adaptive search',
     repo: 'ShaoRou459/OpenWebUI-Agentic-Tooling',
     description:
-      'I built two plugins for Open WebUI so users stop picking tools by hand. Auto Tool Selector reads each prompt with recent chat history and routes it to code execution, image generation, vision, or search. Exa Agentic Search adjusts its own search depth for harder questions, and the pair has 1,064+ downloads on the OpenWebUI marketplace.',
+      'I built two plugins for Open WebUI so users stop picking tools by hand. Auto Tool Selector reads the chat and picks a tool for each prompt. Exa Router Search digs deeper when a question needs more research.',
     stats: {
-      'Combined Downloads': '1,064+',
+      'Combined downloads': '1,064+',
       Releases: '6',
     },
     statNotes: {
-      'Combined Downloads': '767 Auto Tool Selector + 297 Exa Router Search',
+      'Combined downloads': '767 Auto Tool Selector + 297 Exa Router Search',
     },
     links: {
       github: 'https://github.com/ShaoRou459/OpenWebUI-Agentic-Tooling',
@@ -40,22 +43,22 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'ai-detector',
     name: 'AI Detector, Probably',
-    tagline: 'AI-text detector built from the Pangram paper on public data',
+    tagline: 'How well can a detector spot writing from models it’s never seen?',
     repo: 'anaqvi02/we-have-pangram-at-home',
     description:
-      'For my first language model training run, I reproduced the Pangram detector using public datasets and a single H100. Each round mines the human essays DeBERTa-v3-large misclassifies as AI and pairs them with their nearest AI neighbor in an index instead of generating fresh mirrors. After three epochs (~90 minutes), it hits 93.4% ROC-AUC on 4,000 unseen essays and 89.0% on RAID models outside its training set.',
+      'A teammate and I rebuilt the Pangram detector using public data. I prepared the data and trained DeBERTa-v3-large for three epochs in about 90 minutes on one H100. I measured ROC-AUC on 4,000 held-out essays and on RAID essays before and after adversarial edits.',
     stats: {
-      'Unseen Essays': '93.4%',
-      'RAID Benchmark': '89.0%',
-      'In-Domain Validation': '99.88%',
+      'Held-out essays': `${detectorAuc.essays}%`,
+      'Clean RAID': `${detectorAuc.clean}%`,
+      'Attacked RAID': `${detectorAuc.attacked.toFixed(1)}%`,
     },
     statNotes: {
-      'Unseen Essays': 'ROC-AUC on 4,000 held-out essays, 2,000 per class',
-      'RAID Benchmark': 'Essays from generators it never trained on',
-      'In-Domain Validation': 'Held-out split from the same sources it trained on',
+      'Held-out essays': 'ROC-AUC on 2,000 human essays and 2,000 AI essays',
+      'Clean RAID': 'ROC-AUC on unmodified essays from generators absent from training',
+      'Attacked RAID': 'ROC-AUC after adversarial edits to the RAID essays',
     },
     notes:
-      'Adversarial attacks drop ROC-AUC by ~8 points and push false positives from 12% to 27% at 80% recall, which is expected without adversarial training.',
+      'At 80% recall, adversarial edits pushed the false positive rate from 12% to 27%.',
     links: {
       github: 'https://github.com/anaqvi02/we-have-pangram-at-home',
     },
@@ -63,19 +66,19 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'sun-systems',
     name: 'Sun Systems',
-    tagline: 'Hybrid homelab fleet, home origin + cloud edge',
+    tagline: 'A homelab for family and friends',
     repo: 'Peteryhs/Server',
     description:
-      'I run 20+ Docker services across a repaired HP laptop at home (Casa) and a Racknerd VPS for family and friends, backed by 13 TB of storage. Light apps like Open WebUI sit behind Cloudflare Tunnels, while heavy photo and file traffic for Immich and Nextcloud passes through a Layer 4 blind proxy with TLS passthrough and CrowdSec so the VPS cannot read the data.',
+      'I turned a broken HP laptop into Casa, my home server. It now runs alongside a RackNerd VPS. The VPS forwards photos and files to Immich and Nextcloud without decrypting them, so the data stays private all the way to Casa.',
     stats: {
       Storage: '13 TB',
       Containers: '20+',
-      Evolution: '4 Yrs · Build v5',
+      'First build': '2022',
     },
     statNotes: {
       Storage: '12 TB of it is a single Ultrastar',
       Containers: 'Split between Casa at home and a VPS',
-      Evolution: 'Started in 2022 as a lone computer by the desk',
+      'First build': 'Now on build five, from a single computer by my desk',
     },
     links: {
       github: 'https://github.com/Peteryhs/Server',
@@ -84,15 +87,15 @@ export const projectsData: ProjectItem[] = [
   {
     slug: 'hermes-contributions',
     name: 'Contributions to Hermes Agent',
-    tagline: 'Security, reliability, and UI pull requests for Hermes Agent',
+    tagline: 'Security, desktop reliability, and interface fixes',
     repo: 'NousResearch/hermes-agent',
     description:
-      'I shipped four upstream pull requests to Nous Research\u2019s open-source Hermes Agent. One stops secret environment variables from leaking into terminal output across code-execution modes; two fix venv interpreter resolution in the generated desktop launcher; and the fourth aligns the dashboard login screen with the main site.',
+      'I fixed a bug that exposed secret environment variables in terminal output. Two more fixes helped the desktop launcher find the right Python interpreter. I also updated the dashboard login screen to match the main site.',
     stats: {
-      'Pull Requests Upstream': '4',
+      'Upstream pull requests': '4',
     },
     statNotes: {
-      'Pull Requests Upstream': '1 security, 2 reliability, 1 UI/UX',
+      'Upstream pull requests': '1 security, 2 reliability, 1 UI/UX',
     },
     links: {
       github: 'https://github.com/NousResearch/hermes-agent',

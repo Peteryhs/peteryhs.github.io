@@ -1,4 +1,5 @@
-import { CategoryIcon, type IconKind } from './CategoryIcon'
+import { focusTracks, type FocusId } from '../content/site'
+import { CategoryIcon } from './CategoryIcon'
 import { type ReactNode, type MouseEvent, useRef, useEffect, useCallback, useState } from 'react'
 import { BlurFade } from './BlurFade'
 import { DuolingoVectorFlame, StreakFireOverlay, type FlameOrigin, type StreakVariant } from './StreakFireOverlay'
@@ -98,16 +99,16 @@ function AboutCardShell({
   )
 }
 
-export function ProfileCard({ standalone = false }: { standalone?: boolean }) {
+export function ProfileCard({ standalone = false, compact = false }: { standalone?: boolean; compact?: boolean }) {
   return (
     <AboutCardShell className="about-card-profile" standalone={standalone}>
       <div className="about-profile-grid">
         <PixelPortrait src={`${import.meta.env.BASE_URL}peter-photo.jpg`} alt="Peter Shao" />
         <div className="about-bio">
           <p className="about-lead">
-            I&rsquo;m Peter, splitting my time between Oakville and Waterloo. I like building
-            software and hardware that people actually get use out of, and most of my free time
-            goes into my homelab, cameras, and audio gear.
+            I split my time between Oakville and Waterloo.
+            {!compact && ' I build software and hardware that people use every day.'}
+            {' '}In my free time, I tinker with my homelab, cameras, and audio gear.
           </p>
         </div>
       </div>
@@ -349,62 +350,33 @@ export function LanguagesCard({
   )
 }
 
-interface FocusTrackItem {
-  kind: IconKind
-  title: string
-  summary: string
-  stack: string
-  linkLabel: string
-  projectSlug?: string
-  scrollTarget?: string
-}
-
-const FOCUS_TRACKS: FocusTrackItem[] = [
-  {
-    kind: 'systems',
-    title: 'Distributed systems',
-    summary:
-      'Edge networking, intrusion prevention, Linux clusters, and self-hosted infrastructure built to serve more than just my own desk.',
-    stack: 'Slurm · Kubernetes · CrowdSec IPS',
-    linkLabel: 'Sun Systems',
-    projectSlug: 'sun-systems',
-  },
-  {
-    kind: 'machine-learning',
-    title: 'Machine learning',
-    summary:
-      'Fine-tuning open weights, reproducing research papers, and cutting inference latency down to something practical.',
-    stack: 'PyTorch · LLM Fine-tuning · Evals',
-    linkLabel: 'AI Detector',
-    projectSlug: 'ai-detector',
-  },
-  {
-    kind: 'electronics',
-    title: 'Electronics',
-    summary:
-      'Embedded microcontrollers, camera imaging pipelines, and opening broken hardware until I understand how it works.',
-    stack: 'Embedded · Imaging · PCBs',
-    linkLabel: 'Camera gear',
-    scrollTarget: 'hobbies-photography',
-  },
-]
-
-export function CompEngFocusCard({ standalone = false }: { standalone?: boolean }) {
+export function CompEngFocusCard({
+  standalone = false,
+  preview,
+}: {
+  standalone?: boolean
+  preview?: FocusId | 'all'
+}) {
+  const single = preview && preview !== 'all'
+  const tracks = single ? focusTracks.filter(track => track.id === preview) : focusTracks
   return (
     <AboutCardShell
       className="about-card-focus"
       standalone={standalone}
       ariaLabel="Computer engineering focus areas"
     >
-      <div className="about-tracks-grid">
-        {FOCUS_TRACKS.map((track) => (
+      <div className={single ? 'about-single-track' : 'about-tracks-grid'}>
+        {tracks.map((track) => (
           <div key={track.title} className="about-track-col">
             <div className="about-track-head">
               <CategoryIcon kind={track.kind} className="about-track-icon" />
               <h3 className="about-track-title">{track.title}</h3>
+              {single && <span className="about-track-since">Since {track.year}</span>}
             </div>
 
-            <p className="about-track-summary">{track.summary}</p>
+            {preview !== 'all' && (
+              <p className="about-track-summary">{single ? track.body : track.summary}</p>
+            )}
 
             <div className="about-track-foot">
               <p className="about-track-stack">{track.stack}</p>

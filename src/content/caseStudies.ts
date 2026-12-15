@@ -1,3 +1,5 @@
+import { detectorAuc } from './projects'
+
 /**
  * Long-form case study content, one entry per project slug.
  * Written from each repo's README; images were copied from the repos into
@@ -116,7 +118,7 @@ export const caseStudies: Record<string, CaseStudy> = {
           {
             kind: 'text',
             paragraphs: [
-              'The suite has two parts. The Auto Tool Selector is a master router: it reads each message and decides which tool should handle it, so nobody has to pick one by hand. Exa Agentic Search is an iterative research tool that sets its own search parameters and adapts its strategy to how hard the question is.',
+              'Auto Tool Selector uses the latest prompt and recent chat history to pick a tool. When it chooses search, Exa Router Search can run several rounds of research, adjusting the search parameters as it goes.',
             ],
           },
         ],
@@ -134,7 +136,7 @@ export const caseStudies: Record<string, CaseStudy> = {
             branches: [
               { name: 'Code interpreter', icon: 'code' },
               { name: 'Image generation', icon: 'image' },
-              { name: 'Exa search router', icon: 'search' },
+              { name: 'Exa Router Search', icon: 'search' },
             ],
           },
         ],
@@ -144,7 +146,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         blocks: [
           {
             kind: 'text',
-            paragraphs: ['Both parts are published on the OpenWebUI marketplace.'],
+            paragraphs: ['Both plugins are available on the Open WebUI marketplace.'],
           },
           {
             kind: 'counters',
@@ -253,9 +255,9 @@ export const caseStudies: Record<string, CaseStudy> = {
                 series: [{ name: 'Score', tone: 'b' }],
                 rows: [
                   { label: 'In-domain validation', values: [99.88], decimals: 2 },
-                  { label: 'ROC-AUC, unseen essays', values: [93.4] },
-                  { label: 'ROC-AUC, RAID clean', values: [89.2] },
-                  { label: 'ROC-AUC, RAID attacked', values: [81.0] },
+                  { label: 'ROC-AUC, unseen essays', values: [detectorAuc.essays] },
+                  { label: 'ROC-AUC, RAID clean', values: [detectorAuc.clean] },
+                  { label: 'ROC-AUC, RAID attacked', values: [detectorAuc.attacked] },
                 ],
               },
               {
@@ -268,7 +270,7 @@ export const caseStudies: Record<string, CaseStudy> = {
                   { label: 'Precision', values: [87.3] },
                   { label: 'Recall', values: [83.0] },
                   { label: 'F1 score', values: [85.1] },
-                  { label: 'ROC-AUC', values: [93.4] },
+                  { label: 'ROC-AUC', values: [detectorAuc.essays] },
                   { label: 'False positive rate', values: [12.1], lowerBetter: true },
                 ],
               },
@@ -298,7 +300,7 @@ export const caseStudies: Record<string, CaseStudy> = {
                   { label: 'Precision', values: [87.2, 74.7] },
                   { label: 'Recall', values: [80.0, 80.0] },
                   { label: 'F1 score', values: [83.5, 77.3] },
-                  { label: 'ROC-AUC', values: [89.2, 81.0] },
+                  { label: 'ROC-AUC', values: [detectorAuc.clean, detectorAuc.attacked] },
                 ],
               },
               {
@@ -329,15 +331,15 @@ export const caseStudies: Record<string, CaseStudy> = {
           {
             kind: 'text',
             paragraphs: [
-              'Two machines share the work. Casa runs the compute-heavy services at home, next to the main storage drive. A Racknerd VPS runs the lighter ones and doubles as Casa\'s public gateway. Everything runs in Docker and is managed through Cockpit.',
+              'Two machines share the work. Casa runs the compute-heavy services at home, next to the main storage drive. A RackNerd VPS runs the lighter ones and doubles as Casa\'s public gateway. Everything runs in Docker and is managed through Cockpit.',
             ],
           },
           {
             kind: 'hardware',
             items: [
               { name: 'Casa', role: 'Home origin', icon: 'laptop', specs: ['Repaired HP ENVY', 'i5 10th gen', '8 GB RAM', 'Zorin OS 17'] },
-              { name: 'Racknerd', role: 'Cloud edge', icon: 'vps', specs: ['2-core AMD', '2.5 GB RAM', '40 GB SSD', 'Ubuntu'] },
-              { name: 'Ultrastar', role: 'Main storage', icon: 'drive', specs: ['12 TB Seagate', 'USB-A bridge', 'Immich + Nextcloud data'] },
+              { name: 'RackNerd', role: 'Cloud edge', icon: 'vps', specs: ['2-core AMD', '2.5 GB RAM', '40 GB SSD', 'Ubuntu'] },
+              { name: 'Ultrastar', role: 'Main storage', icon: 'drive', specs: ['12 TB', 'USB-A bridge', 'Immich + Nextcloud data'] },
             ],
           },
         ],
@@ -425,7 +427,7 @@ export const caseStudies: Record<string, CaseStudy> = {
         ],
       },
       {
-        heading: 'Four years of builds',
+        heading: 'How the homelab grew',
         blocks: [
           {
             kind: 'timeline',
@@ -434,7 +436,7 @@ export const caseStudies: Record<string, CaseStudy> = {
               { when: '2024', title: 'Edge and a fresh start', text: 'Added the VPS, rebuilt Casa on Zorin OS 17, moved to fibre.' },
               { when: '2025', title: 'Storage expansion', text: 'Added the 12 TB Ultrastar.' },
               { when: '2026', title: 'Blind proxy gateway', text: 'Plus a Watchtower and Cockpit refresh.' },
-              { when: 'Next', title: 'RAID-Z', text: 'Replacing the Borg backups with real redundancy.' },
+              { when: 'Next', title: 'RAID-Z', text: 'Add disk redundancy so a drive failure doesn’t take the storage pool offline.' },
             ],
           },
         ],

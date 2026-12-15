@@ -244,6 +244,12 @@ function Cursor() {
       lastTime = time
       const reduce = reduceQuery.matches
 
+      // Opening a topic hands the frame to the button. Release the cursor
+      // immediately instead of dragging a button-sized shape over the card.
+      if (target && !target.hasAttribute('data-magnetic')) {
+        needsJump = true
+        needsResolve = true
+      }
       if (needsResolve) {
         resolved = resolve()
         needsResolve = false
@@ -475,7 +481,7 @@ function Cursor() {
         wake()
       }
     }
-    const onScroll = () => {
+    const onLayoutChange = () => {
       if (!pointer.inside) return
       needsResolve = true
       wake()
@@ -506,7 +512,15 @@ function Cursor() {
     window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('pointerup', onUp, { passive: true })
     window.addEventListener('pointercancel', onUp, { passive: true })
-    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', onLayoutChange, { passive: true })
+    window.addEventListener('resize', onLayoutChange)
+    // A moving intro can release an existing frame, but shouldn't acquire
+    // a new one just because another button slides under a still pointer.
+    const intro = document.querySelector('.intro-container')
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      if (target) onLayoutChange()
+    }) : null
+    if (intro) observer?.observe(intro)
     document.addEventListener('mouseout', onMouseOut)
     window.addEventListener('blur', leave)
     document.addEventListener('visibilitychange', onVisibility)
@@ -517,7 +531,9 @@ function Cursor() {
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
-      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scroll', onLayoutChange)
+      window.removeEventListener('resize', onLayoutChange)
+      observer?.disconnect()
       document.removeEventListener('mouseout', onMouseOut)
       window.removeEventListener('blur', leave)
       document.removeEventListener('visibilitychange', onVisibility)

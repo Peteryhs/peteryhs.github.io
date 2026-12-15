@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type Ref,
@@ -95,11 +94,11 @@ export const experienceItems: ExperienceItem[] = [
         id: 'ci-reliability',
         title: 'CI reliability',
         teaser: 'Terraform CI kept deadlocking',
-        problem: 'Terraform CI runs deadlocked on a recurring basis.',
-        fix: 'Correlated GitHub Actions and Slurm logs; mid-apply runner preemptions were stranding Azure Blob state locks.',
+        problem: 'Interrupted Terraform runs left Azure Blob state locks behind, blocking subsequent runs.',
+        fix: 'I matched GitHub Actions logs with Slurm logs, traced the interruptions to runner preemption, and merged a time-limit fix.',
         bullet:
           'Root-caused recurring Terraform CI deadlocks by correlating GitHub Actions and Slurm logs, isolating mid-apply runner preemptions that stranded Azure Blob state locks.',
-        result: { value: 'Unblocked', label: 'CI pipeline' },
+        result: { value: 'Resolved', label: 'recurring CI deadlocks' },
         photo: { caption: 'the cluster' },
       },
       {
@@ -107,7 +106,7 @@ export const experienceItems: ExperienceItem[] = [
         title: 'On-call & monitoring',
         teaser: 'Prometheus alerts across vCluster + network',
         problem: 'Noisy alerts and fragile onboarding.',
-        fix: 'Triaged on-call Prometheus alerts; single-sourced onboarding configs.',
+        fix: 'I triaged Prometheus alerts and consolidated the onboarding configuration.',
         bullet:
           'Triaged on-call Prometheus alerts across vCluster and network targets, and hardened onboarding workflows with single-sourced configs and Sentry monitoring.',
         result: { value: 'Sentry', label: 'monitoring added' },
@@ -293,8 +292,6 @@ function ExperienceCard({
   onMouseLeave,
   onMouseMove,
   onClick,
-  interactive = false,
-  ariaLabel,
   innerRef,
   dataExpId,
 }: {
@@ -304,8 +301,6 @@ function ExperienceCard({
   onMouseLeave?: (event: MouseEvent<HTMLElement>) => void
   onMouseMove?: (event: MouseEvent<HTMLElement>) => void
   onClick?: () => void
-  interactive?: boolean
-  ariaLabel?: string
   innerRef?: Ref<HTMLElement>
   dataExpId?: string
 }) {
@@ -314,12 +309,6 @@ function ExperienceCard({
     event.currentTarget.style.setProperty('--mouse-x', `${event.clientX - rect.left}px`)
     event.currentTarget.style.setProperty('--mouse-y', `${event.clientY - rect.top}px`)
     onMouseMove?.(event)
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    onClick?.()
   }
 
   return (
@@ -331,12 +320,6 @@ function ExperienceCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onClick={onClick}
-      {...(interactive && {
-        role: 'link',
-        tabIndex: 0,
-        'aria-label': ariaLabel,
-        onKeyDown: handleKeyDown,
-      })}
     >
       <div className="bento-card-spotlight" aria-hidden="true" />
       <div className="bento-card-content">{children}</div>
@@ -569,10 +552,15 @@ function useMeasuredHeight<T extends HTMLElement>() {
 
   useEffect(() => {
     const element = ref.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight))
+    const shell = element?.parentElement
+    if (!element || !shell || typeof ResizeObserver === 'undefined') return
+    // The animated height includes the card border. The inner measurement
+    // can also be fractional when a role wraps onto another line.
+    const observer = new ResizeObserver(([entry]) => {
+      const border = shell.offsetHeight - shell.clientHeight
+      setHeight(Math.ceil(entry.contentRect.height + border))
+    })
     observer.observe(element)
-    setHeight(element.offsetHeight)
     return () => observer.disconnect()
   }, [])
 
@@ -901,30 +889,47 @@ function UpcomingExperienceBanner({ item }: { item: ExperienceItem }) {
 }
 
 /** Compact cards used by the clickable topics in the intro. */
-function ExperienceBody({
-  item,
-  interactiveTags,
-}: {
-  item: ExperienceItem
-  interactiveTags: boolean
-}) {
+function ExperienceBody({ item, compact = false }: { item: ExperienceItem; compact?: boolean }) {
   const tagState = useExperienceTags()
+  const highlights = item.highlights ?? []
+  const bullets = (
+    <ul className="exp-highlights">
+      {highlights.map(highlight => (
+        <li key={highlight.id} className="exp-highlight-item">
+          {withTerms(highlight.bullet, item, tagState.active)}
+        </li>
+      ))}
+    </ul>
+  )
+
+  const viewRole = () => {
+    window.dispatchEvent(new CustomEvent('experience:open', { detail: item.id }))
+    document.getElementById('experience')?.scrollIntoView({ block: 'start' })
+    document.getElementById('experience-heading')?.focus({ preventScroll: true })
+  }
 
   return (
     <>
       <p className="truenorth-card-body exp-card-summary">
         {withTerms(item.summary, item, tagState.active)}
       </p>
-      {item.highlights && item.highlights.length > 0 && (
-        <ul className="exp-highlights">
-          {item.highlights.map((highlight) => (
-            <li key={highlight.id} className="exp-highlight-item">
-              {withTerms(highlight.bullet, item, tagState.active)}
-            </li>
-          ))}
-        </ul>
+      {compact ? (
+        <div className="intro-role-actions">
+          <details>
+            <summary>Highlights ({highlights.length})</summary>
+            {bullets}
+            <ExperienceTags item={item} state={tagState} interactive />
+          </details>
+          <button type="button" onClick={viewRole} aria-label={`View ${item.org} in Experience`}>
+            View role <span aria-hidden="true">↓</span>
+          </button>
+        </div>
+      ) : (
+        <>
+          {highlights.length > 0 && bullets}
+          <ExperienceTags item={item} state={tagState} interactive />
+        </>
       )}
-      <ExperienceTags item={item} state={tagState} interactive={interactiveTags} />
     </>
   )
 }
@@ -942,7 +947,16 @@ export function ExperienceTimeline({
   onLeaveId?: () => void
   registerCardRef?: (id: ExperienceId, element: HTMLElement | null) => void
 }) {
-  const items = filterId ? experienceItems.filter((item) => item.id === filterId) : experienceItems
+  if (filterId) {
+    const item = experienceItems.find(role => role.id === filterId)
+    if (!item) return null
+    return (
+      <ExperienceCard className="intro-role-card">
+        <ExperienceHeader item={item} />
+        <ExperienceBody item={item} compact />
+      </ExperienceCard>
+    )
+  }
 
   return (
     <div
@@ -950,14 +964,14 @@ export function ExperienceTimeline({
       aria-label="Experience timeline"
     >
       <div className="truenorth-spine" aria-hidden="true" />
-      {items.map((item, index) => {
+      {experienceItems.map((item, index) => {
         const isCurrent = item.status === 'current'
         const isUpcoming = item.status === 'upcoming'
 
         return (
           <BlurFade
             key={item.id}
-            delay={filterId ? 0.04 : 0.14 + index * 0.1}
+            delay={0.14 + index * 0.1}
             duration={0.45}
             yOffset={10}
             inViewMargin="-50px"
@@ -988,27 +1002,16 @@ export function ExperienceTimeline({
               </div>
 
               <ExperienceCard
-                className={`truenorth-card exp-card ${isUpcoming ? 'exp-card-upcoming' : ''} ${filterId ? 'is-clickable' : ''}`}
+                className={`truenorth-card exp-card ${isUpcoming ? 'exp-card-upcoming' : ''}`}
                 dataExpId={item.id}
                 innerRef={(element) => registerCardRef?.(item.id, element)}
                 onMouseEnter={() => onHoverId?.(item.id)}
                 onMouseMove={() => onManualHoverId?.(item.id)}
                 onMouseLeave={onLeaveId}
-                interactive={!!filterId}
-                ariaLabel={`${item.org}: view in Experience section`}
-                onClick={() => {
-                  onHoverId?.(item.id)
-                  if (filterId) {
-                    document
-                      .getElementById('experience')
-                      ?.scrollIntoView({ block: 'start' })
-                    document.getElementById('experience-heading')?.focus({ preventScroll: true })
-                    window.dispatchEvent(new CustomEvent('experience:open', { detail: item.id }))
-                  }
-                }}
+                onClick={() => onHoverId?.(item.id)}
               >
                 <ExperienceHeader item={item} />
-                <ExperienceBody item={item} interactiveTags={!filterId} />
+                <ExperienceBody item={item} />
               </ExperienceCard>
             </div>
           </BlurFade>

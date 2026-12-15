@@ -2,33 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { useMotionValueEvent, useScroll } from 'motion/react'
 import { BlurFade } from './BlurFade'
 import { CompassRose } from './CompassRose'
-import { CaseArrowIcon } from './ProjectsSection'
-import { projectsData } from '../content/projects'
-import { openProject, projectHref } from '../hooks/useRoute'
-
-interface TrueNorthItem {
-  year: string
-  title: string
-  body: string
-}
-
-const trueNorthItems: TrueNorthItem[] = [
-  {
-    year: '2018',
-    title: 'Electronics',
-    body: 'Technology does incredible things, but it is also flawed. I want to understand it, and improve it for myself and others.',
-  },
-  {
-    year: '2022',
-    title: 'Distributed systems',
-    body: 'A simple Linux server on my laptop grew into a stack that hosts everything I use. I want to build systems that serve the people around me, not just myself.',
-  },
-  {
-    year: '2023',
-    title: 'Machine learning',
-    body: "Google's magic erase sparked my interest in AI, LLMs got me into the research papers, not just the models. I want to understand them, and improve their methodology and practicality.",
-  },
-]
+import { topicById, trueNorthItems } from '../content/site'
 
 function fallbackAngleForYear(year: string) {
   if (year === '2018') return -65
@@ -81,44 +55,26 @@ function TrueNorthCard({
   )
 }
 
-/** The project each hero topic's hover label points at. */
-const TOPIC_PROJECT_SLUG: Partial<Record<'electronics' | 'systems' | 'ml', string>> = {
-  systems: 'sun-systems',
-  ml: 'ai-detector',
-}
-
 export function TrueNorthTimeline({
-  filterKey,
   onHoverYear,
   onManualHoverYear,
   onLeaveYear,
   registerCardRef,
 }: {
-  filterKey?: 'electronics' | 'systems' | 'ml'
   onHoverYear?: (year: string) => void
   onManualHoverYear?: (year: string) => void
   onLeaveYear?: () => void
   registerCardRef?: (year: string, el: HTMLElement | null) => void
 }) {
-  const items = filterKey
-    ? trueNorthItems.filter((item) => {
-        if (filterKey === 'electronics') return item.year === '2018'
-        if (filterKey === 'systems') return item.year === '2022'
-        if (filterKey === 'ml') return item.year === '2023'
-        return true
-      })
-    : trueNorthItems
-  const project = filterKey && projectsData.find((p) => p.slug === TOPIC_PROJECT_SLUG[filterKey])
-
   return (
     <div className="truenorth-timeline-container" aria-label="True North timeline">
       {/* Continuous Vertical Timeline Spine */}
       <div className="truenorth-spine" aria-hidden="true" />
 
-      {items.map((item, idx) => (
+      {trueNorthItems.map((item, idx) => (
         <BlurFade
           key={item.year}
-          delay={filterKey ? 0.04 : 0.16 + idx * 0.1}
+          delay={0.16 + idx * 0.1}
           duration={0.45}
           yOffset={10}
           inViewMargin="-50px"
@@ -140,36 +96,15 @@ export function TrueNorthTimeline({
 
             {/* Passion Card */}
             <TrueNorthCard
-              className={`truenorth-card ${filterKey ? 'is-clickable' : ''}`}
+              className="truenorth-card"
               dataYear={item.year}
               innerRef={(el) => registerCardRef?.(item.year, el)}
               onMouseEnter={() => onHoverYear?.(item.year)}
               onMouseMove={() => onManualHoverYear?.(item.year)}
-              onClick={() => {
-                onHoverYear?.(item.year)
-                if (filterKey) {
-                  document.getElementById('projects')?.scrollIntoView({ block: 'start' })
-                }
-              }}
+              onClick={() => onHoverYear?.(item.year)}
             >
               <h3 className="truenorth-card-title">{item.title}</h3>
               <p className="truenorth-card-body">{item.body}</p>
-              {project && (
-                <a
-                  href={projectHref(project.slug)}
-                  className="project-link-btn project-link-case truenorth-card-link"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-                    event.preventDefault()
-                    openProject(project.slug)
-                  }}
-                  aria-label={`Read the ${project.name} breakdown`}
-                >
-                  <span>{project.name}</span>
-                  <CaseArrowIcon />
-                </a>
-              )}
             </TrueNorthCard>
           </div>
         </BlurFade>
@@ -391,7 +326,7 @@ export function TrueNorthSection() {
             <div className="truenorth-intro-wrap">
               <TrueNorthCard className="truenorth-intro-card">
                 <p className="truenorth-intro-text">
-                  After six years of engineering, I found a few topics I'm truly passionate about.
+                  {topicById.truenorth.description}
                 </p>
               </TrueNorthCard>
             </div>

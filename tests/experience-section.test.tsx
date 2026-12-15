@@ -196,9 +196,21 @@ describe('Experience section', () => {
 })
 
 describe('Experience timeline preview', () => {
-  it('lists the original resume bullets', () => {
+  it('keeps the original résumé bullets available under Highlights', () => {
     render(<ExperienceTimeline filterId="hacktheridge" />)
 
-    expect(screen.getByText(/2× registration growth/)).toBeInTheDocument()
+    const bullet = screen.getByText(/2× registration growth/)
+    expect(bullet).not.toBeVisible()
+    fireEvent.click(screen.getByText('Highlights (2)'))
+    expect(bullet).toBeVisible()
+  })
+
+  it('opens the matching role from the preview', () => {
+    const onOpen = vi.fn()
+    window.addEventListener('experience:open', onOpen, { once: true })
+    render(<ExperienceTimeline filterId="hacktheridge" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Hack the Ridge in Experience' }))
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ detail: 'hacktheridge' }))
   })
 })

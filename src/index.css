@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --font-main: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-main: "Outfit Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading-weight: 500;
   --font-body-weight: 400;
   --font-letter-spacing: -0.01em;
@@ -141,7 +141,8 @@ body,
 body {
   margin: 0;
   background: var(--paper);
-  overflow-x: hidden;
+  /* Keep the viewport as the scroll container for sticky scenery. */
+  overflow-x: clip;
 }
 
 button,
@@ -162,15 +163,14 @@ main {
   min-height: 100svh;
   display: flex;
   align-items: center;
-  padding: 2.5rem clamp(1.5rem, 3.2vw, 4.5rem);
+  padding: 3rem clamp(1.5rem, 5.5vw, 7rem);
 }
 
 .intro-container {
-  width: min(100%, 1580px);
+  width: min(100%, 90rem);
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.14rem;
 }
 
 .intro-group {
@@ -179,19 +179,23 @@ main {
   gap: 0;
 }
 
-/* Specifically scope hero sentences to avoid leaking into bento cards */
+/* Use line height alone so wrapped lines and new sentences have the same spacing. */
 .intro-sentence {
   margin: 0;
-  font-size: calc(clamp(1.65rem, 2.38vw, 2.52rem) * var(--font-scale, 1));
-  font-weight: var(--font-heading-weight, 500);
+  font-size: calc(clamp(1.5rem, 2.16vw, 2.2rem) * var(--font-scale, 1));
+  font-weight: var(--font-heading-weight);
   letter-spacing: var(--font-letter-spacing, -0.01em);
-  line-height: 1.66;
+  line-height: 1.8;
+  text-wrap: balance;
+}
+
+/* The text-only links have a different baseline from the icon buttons. */
+.intro-contact .sl {
+  vertical-align: 0.08em;
 }
 
 .intro-signoff {
-  margin-top: 0.48rem !important;
   color: var(--muted);
-  font-size: clamp(1.45rem, 2.1vw, 2.2rem) !important;
 }
 
 .intro-wave-hand {
@@ -1690,7 +1694,6 @@ main {
 
 .experience-role-card.is-collapsed {
   min-height: 132px;
-  height: 132px;
   padding: 0;
 }
 
@@ -1743,13 +1746,11 @@ main {
 }
 
 .experience-collapsed-role {
-  overflow: hidden;
+  text-wrap: pretty;
   color: var(--muted);
   font-family: var(--font-main);
   font-size: 0.86rem;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .experience-collapsed-period {
@@ -1932,14 +1933,12 @@ main {
 }
 
 .experience-highlight-teaser {
-  overflow: hidden;
+  text-wrap: pretty;
   color: var(--muted);
   font-family: var(--font-main);
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .experience-highlight-chevron {
@@ -2216,7 +2215,6 @@ main {
 
   .experience-role-card.is-collapsed {
     min-height: 120px;
-    height: 120px;
   }
 
   .experience-collapsed-toggle {
@@ -2262,6 +2260,21 @@ main {
   .experience-detail-line {
     grid-template-columns: 3.8rem minmax(0, 1fr);
     font-size: 0.87rem;
+  }
+}
+
+@media (max-width: 369px) {
+  .experience-collapsed-toggle.has-photo .experience-collapsed-copy {
+    padding-right: 4.75rem;
+  }
+
+  .experience-collapsed-photos {
+    width: 50px;
+    height: 38px;
+  }
+
+  .experience-collapsed-photo {
+    padding: 2px 2px 8px;
   }
 }
 
@@ -2687,22 +2700,18 @@ html.dark .flappy-milestone-chip {
     min-height: 100svh;
     padding: 3.5rem 1.25rem 2rem;
   }
-  .intro-container {
-    gap: 0.24rem;
-  }
   .intro-sentence {
-    font-size: clamp(1.15rem, 5vw, 1.4rem);
-    line-height: 1.72;
+    font-size: clamp(1.08rem, 4.65vw, 1.36rem);
+    line-height: max(2.125rem, 1.8em);
+  }
+  .intro-sentence .tb {
+    min-height: 1.7rem;
   }
   .intro .demo-icon {
     width: 0.9em;
     height: 0.96em;
     margin: 0 0.02em 0 0.1em;
     vertical-align: -0.16em;
-  }
-  .intro-signoff {
-    margin-top: 0.32rem !important;
-    font-size: inherit !important;
   }
   .expanded-section {
     margin: 0;
@@ -3584,7 +3593,7 @@ html.dark .sun-systems-orbit-track {
 .compact-project-content {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .compact-project-header {
@@ -3612,14 +3621,14 @@ html.dark .sun-systems-orbit-track {
 }
 
 .compact-project-card:focus-visible .compact-project-arrow {
-  transform: translate(2px, -2px);
+  transform: translateY(2px);
   opacity: 1;
   color: var(--ink);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .compact-project-card:hover .compact-project-arrow {
-    transform: translate(2px, -2px);
+    transform: translateY(2px);
     opacity: 1;
     color: var(--ink);
   }

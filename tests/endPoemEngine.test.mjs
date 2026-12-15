@@ -1,74 +1,166 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  footerBloom,
-  footerLatchPx,
-  footerParallax,
-  footerMorphProgress,
-  lineRiseDonePx,
-  lineRiseProgress,
-  megaFooterHeightPx,
-  springReturn,
-  wordEmergence,
-  wordFade,
-} from '../src/components/endPoemEngine.ts'
+import { footerParallax, horizonGlow, lineRiseProgress, poemKeyframes, poemOffset, readingSpan, springReturn, touchLineSpan, touchWordProgress, wordEmergence, wordFade } from '../src/components/endPoemEngine.ts'
 
-test('lineRiseProgress is locked to the page lift and clamped', () => {
-  // A line 100px below the footer, 30px tall: it starts after 10px of lead and spans 66px.
-  assert.equal(lineRiseProgress(0, 100, 30), 0)
+test('native scroll keyframes agree with the fallback at both ramps and between them', () => {
+  for (const [start, end, extra] of [[0, 318, 220], [28.5, 400, 384], [90, 498.75, 422]]) {
+    const frames = poemKeyframes(start, end, extra)
+    const length = end + extra - start
+    const offset = (frame) => parseFloat(frame.translate.split(' ')[1])
+    assert.equal(frames[0].offset, 0)
+    assert.equal(frames.at(-1).offset, 1)
+    for (let i = 0; i < frames.length - 1; i++) {
+      const a = frames[i]
+      const b = frames[i + 1]
+      assert.ok(b.offset > a.offset)
+      const [, y1, , y2] = a.easing === 'linear'
+        ? [0, 1 / 3, 0, 2 / 3]
+        : a.easing.slice('cubic-bezier('.length, -1).split(',').map(Number)
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const y = 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t ** 2 * y2 + t ** 3
+        const depth = start + length * (a.offset + t * (b.offset - a.offset))
+        const native = offset(a) + y * (offset(b) - offset(a))
+        assert.ok(Math.abs(native - poemOffset(depth, start, end, extra)) < 0.001)
+      }
+    }
+  }
+})
+
+test('sentences take twice the scroll distance and both ends still meet native speed', () => {
+  for (const [start, end, previous] of [[0, 318, 220], [28, 400, 384], [90, 498, 422], [102, 512, 460]]) {
+    const extra = 2 * previous + readingSpan(start, end)
+    const shown = (depth) => depth - poemOffset(depth, start, end, extra)
+    const finish = end + extra
+    assert.equal(shown(start), start)
+    assert.equal(shown(finish), end)
+    assert.equal(shown(finish + 150), end + 150)
+    assert.ok(shown(start + 1) - shown(start) > 0.98)
+    assert.ok(shown(finish) - shown(finish - 1) > 0.98)
+    for (let d = start; d < finish; d++) {
+      const step = shown(d + 1) - shown(d)
+      assert.ok(step >= 0.15 && step <= 1)
+    }
+    const middle = (start + finish) / 2
+    const notch = shown(middle + 50) - shown(middle - 50)
+    const oldMiddle = (start + end + previous) / 2
+    const oldNotch = 100 - poemOffset(oldMiddle + 50, start, end, previous) + poemOffset(oldMiddle - 50, start, end, previous)
+    assert.ok(Math.abs(notch * 2 - oldNotch) < 1e-9)
+  }
+  assert.equal(poemOffset(300, 20, 400, 0), 0)
+})
+
+test('the edge light narrows to the sun and dissolves over one sun diameter', () => {
+  for (const [depth, size, width] of [[410, 72, 1440], [618, 38, 390]]) {
+    const sample = (y) => horizonGlow(y, depth, size, width)
+    assert.deepEqual(sample(0), { scaleX: 1, scaleY: 1, opacity: 0 })
+    assert.equal(sample(100).opacity, 1)
+    let previous = sample(0)
+    for (let y = 1; y <= depth; y++) {
+      const current = sample(y)
+      assert.ok(current.scaleX < previous.scaleX && current.scaleY < previous.scaleY)
+      previous = current
+    }
+    assert.ok(Math.abs(sample(depth).scaleX * width - 3 * size) < 0.001)
+    assert.equal(sample(depth - size / 2).opacity, 1)
+    assert.equal(sample(depth).opacity, 0.5)
+    assert.equal(sample(depth + size / 2).opacity, 0)
+    assert.equal(horizonGlow(depth + size, depth, size, width, depth - 140).opacity, 0)
+    assert.equal(sample(depth + size).scaleX, sample(depth).scaleX)
+  }
+})
+
+test('touch gives each word its own scroll interval and overlaps successive lines', () => {
+  const span = touchLineSpan(100, 360, 1500)
+  const progress = distance => lineRiseProgress(distance, 100, 32, span)
+  const word = (distance, index) => touchWordProgress(progress(distance), index, 7)
+  assert.equal(word(100, 0), 0)
+  assert.equal(word(165, 0), 0.5)
+  assert.equal(word(230, 0), 1)
+  assert.equal(word(230, 6), 0)
+  assert.ok(word(360, 6) > 0 && word(360, 6) < 1)
+  assert.equal(word(425, 6), 1)
+  const last = touchLineSpan(1300, undefined, 1500)
+  assert.equal(lineRiseProgress(1500, 1300, 24, last), 1)
+})
+
+test('touch lifts words in reading order with at most four in motion', () => {
+  for (const count of [1, 2, 4, 7, 10]) {
+    for (let step = 0; step <= 100; step++) {
+      const words = Array.from({ length: count }, (_, i) => touchWordProgress(step / 100, i, count))
+      assert.ok(words.filter(p => p > 0 && p < 1).length <= 4)
+      assert.ok(words.every((p, i) => p >= 0 && p <= 1 && (!i || p <= words[i - 1])))
+    }
+    assert.equal(touchWordProgress(1, count - 1, count), 1)
+  }
+})
+
+test('line progress follows its viewport crossing and settles 38px past its bottom', () => {
+  assert.equal(lineRiseProgress(99, 100, 30), 0)
   assert.equal(lineRiseProgress(100, 100, 30), 0)
-  assert.equal(lineRiseProgress(110, 100, 30), 0)
-  assert.equal(lineRiseProgress(110 + 33, 100, 30), 0.5)
-  assert.equal(lineRiseProgress(110 + 66, 100, 30), 1)
-  assert.equal(lineRiseProgress(900, 100, 30), 1)
-  let prev = -1
-  for (let shown = 0; shown <= 400; shown += 5) {
-    const p = lineRiseProgress(shown, 100, 30)
-    assert.ok(p >= prev, 'progress never goes backwards as the page lifts')
-    prev = p
-  }
+  assert.equal(lineRiseProgress(134, 100, 30), 0.5)
+  assert.equal(lineRiseProgress(168, 100, 30), 1)
+  assert.equal(lineRiseProgress(300, 100, 30), 1)
+  assert.ok(lineRiseProgress(167, 100, 30) < 1)
+  assert.equal(lineRiseProgress(225, 100, 30), 1, 'settles before a horizon 125px below the line')
+  assert.ok(lineRiseProgress(150, 100, 30) > lineRiseProgress(150, 140, 30))
 })
 
-test('lineRiseProgress staggers later lines further down the page', () => {
-  const shown = 150
-  const tops = [52, 96, 140, 184, 228]
-  const progress = tops.map((top) => lineRiseProgress(shown, top, 28))
-  for (let i = 1; i < progress.length; i++) assert.ok(progress[i - 1] >= progress[i])
-  assert.ok(progress[0] > 0)
-  assert.equal(progress[4], 0)
-})
-
-test('wordFade runs 0 to 1 per word within a line, in order, with overlap', () => {
-  const total = 7
-  assert.equal(wordFade(0, 0, total), 0)
-  assert.equal(wordFade(1, total - 1, total), 1)
-  assert.equal(wordFade(1, 0, total), 1)
-  assert.equal(wordFade(0, total - 1, total), 0)
-
-  for (let i = 0; i < total; i++) {
-    let prev = -1
-    for (let r = 0; r <= 1.0001; r += 0.01) {
-      const p = wordFade(Math.min(1, r), i, total)
-      assert.ok(p >= prev - 1e-12, 'a word never fades back out while rising')
-      assert.ok(p >= 0 && p <= 1)
-      prev = p
+test('word wave overlaps, leads left to right and clamps at both ends', () => {
+  const count = 7
+  for (let i = 0; i < count; i++) {
+    assert.equal(wordFade(0, i, count), 0)
+    assert.equal(wordFade(1, i, count), 1)
+    let previous = 0
+    for (let step = 0; step <= 100; step++) {
+      const value = wordFade(step / 100, i, count)
+      assert.ok(value >= previous - 1e-12 && value <= 1)
+      if (i) assert.ok(wordFade(step / 100, i - 1, count) >= value - 1e-12)
+      previous = value
     }
   }
-  for (let r = 0; r <= 1; r += 0.05) {
-    for (let i = 1; i < total; i++) {
-      assert.ok(wordFade(r, i - 1, total) >= wordFade(r, i, total) - 1e-12, 'earlier words lead later ones')
-    }
-  }
-  const partial = Array.from({ length: total }, (_, i) => wordFade(0.5, i, total)).filter((p) => p > 0.01 && p < 0.99)
-  assert.ok(partial.length >= 2 && partial.length <= 5, 'a few words are mid-fade at once')
-})
-
-test('wordFade handles a single-word line', () => {
+  const partial = Array.from({ length: count }, (_, i) => wordFade(0.5, i, count)).filter((value) => value > 0 && value < 1)
+  assert.ok(partial.length >= 5)
   assert.equal(wordFade(0, 0, 1), 0)
   assert.equal(wordFade(1, 0, 1), 1)
 })
 
-test('a released pull recedes immediately without overshooting, even at full depth', () => {
+test('word light appears early, rises and resolves into crisp ink', () => {
+  assert.deepEqual(wordEmergence(0), { opacity: 0, blurPx: 4, glowStrength: 0, risePx: 10 })
+  assert.deepEqual(wordEmergence(1), { opacity: 1, blurPx: 0, glowStrength: 0, risePx: 0 })
+  const early = wordEmergence(0.2)
+  assert.ok(early.opacity > 0 && early.glowStrength > 0.5)
+  assert.ok(wordEmergence(0.5).glowStrength > early.glowStrength)
+  assert.ok(wordEmergence(0.9).glowStrength < early.glowStrength)
+  let previous = wordEmergence(0)
+  for (let step = 1; step <= 100; step++) {
+    const current = wordEmergence(step / 100)
+    assert.ok(current.opacity >= previous.opacity)
+    assert.ok(current.blurPx <= previous.blurPx && current.risePx <= previous.risePx)
+    previous = current
+  }
+})
+
+test('the same scroll position yields the same word appearance after reversing', () => {
+  const appearance = (distance) => wordEmergence(wordFade(lineRiseProgress(distance, 100, 30), 2, 5))
+  const forward = [100, 120, 134, 148, 168].map(appearance)
+  const reverse = [168, 148, 134, 120, 100].map(appearance).reverse()
+  assert.deepEqual(forward, reverse)
+})
+
+test('footer parallax moves modestly and settles early, in either direction', () => {
+  const start = footerParallax(0, 400)
+  assert.ok(start.brandY > 0 && start.brandY <= 48)
+  assert.ok(start.metaY > 0 && start.metaY <= 20)
+  assert.ok(footerParallax(0.2, 400).metaOpacity > 0)
+  assert.deepEqual(footerParallax(0.8, 400), { brandY: 0, metaY: 0, metaOpacity: 1 })
+  assert.deepEqual(footerParallax(1, 400), footerParallax(0.8, 400))
+  assert.deepEqual(footerParallax(-1, 400), start)
+  assert.deepEqual(footerParallax(2, 400), footerParallax(1, 400))
+  const points = [0, 0.2, 0.4, 0.6, 0.8, 1]
+  assert.deepEqual(points.map((p) => footerParallax(p, 400)), points.toReversed().map((p) => footerParallax(p, 400)).reverse())
+})
+
+test('plain bounce springs back without overshooting', () => {
   for (const lift of [25, 120, 380]) {
     let previous = springReturn(lift, 0)
     assert.equal(previous, lift)
@@ -77,133 +169,6 @@ test('a released pull recedes immediately without overshooting, even at full dep
       assert.ok(shown >= 0 && shown < previous)
       previous = shown
     }
-    assert.ok(springReturn(lift, 100) < lift / 4)
     assert.ok(previous < 0.25)
-  }
-})
-
-test('wordEmergence brings a soft glow into focus and settles crisp', () => {
-  const start = wordEmergence(0)
-  assert.equal(start.opacity, 0)
-  assert.ok(start.blurPx > 0 && start.blurPx <= 4)
-  assert.equal(start.glowStrength, 0)
-
-  const mid = wordEmergence(0.4)
-  assert.ok(mid.glowStrength > 0.9, 'bright golden bloom while emerging')
-  assert.ok(mid.brightness > 1 && mid.brightness < 1.5)
-  assert.ok(mid.blurPx < start.blurPx && mid.blurPx > 0)
-
-  const end = wordEmergence(1)
-  assert.equal(end.opacity, 1)
-  assert.equal(end.blurPx, 0)
-  assert.ok(end.glowStrength < 1e-9)
-  assert.ok(Math.abs(end.brightness - 1) < 1e-9)
-  assert.ok(wordEmergence(0.87).glowStrength < mid.glowStrength)
-
-  let prevBlur = Infinity
-  for (let p = 0; p <= 1.0001; p += 0.05) {
-    const e = wordEmergence(Math.min(1, p))
-    assert.ok(e.blurPx <= prevBlur + 1e-12)
-    prevBlur = e.blurPx
-  }
-})
-
-test('lineRiseDonePx is where lineRiseProgress reaches 1', () => {
-  const done = lineRiseDonePx(228, 28)
-  assert.equal(done, 228 + 10 + 28 + 36)
-  assert.equal(lineRiseProgress(done, 228, 28), 1)
-  assert.ok(lineRiseProgress(done - 1, 228, 28) < 1)
-})
-
-test('footerLatchPx sits just past "Wake up." and stays within reach of the limit', () => {
-  assert.equal(footerLatchPx(300, 500), 330)
-  assert.equal(footerLatchPx(300, 440), 324)
-  assert.equal(footerLatchPx(300, 200), 324)
-  for (const limit of [300, 400, 500, 600]) {
-    const latch = footerLatchPx(300, limit)
-    assert.ok(latch >= 324 && latch <= 336)
-  }
-})
-
-test('footerMorphProgress runs 0 to 1 from the end of "Wake up." to the latch', () => {
-  assert.equal(footerMorphProgress(0, 300, 500), 0)
-  assert.equal(footerMorphProgress(300, 300, 500), 0)
-  assert.equal(footerMorphProgress(330, 300, 500), 1)
-  assert.equal(footerMorphProgress(900, 300, 500), 1)
-  assert.equal(footerMorphProgress(315, 300, 500), 0.5)
-})
-
-test('megaFooterHeightPx is a poster slab, 42% of the viewport between 240 and 440', () => {
-  assert.equal(megaFooterHeightPx(400), 240)
-  assert.equal(megaFooterHeightPx(900), 378)
-  assert.equal(megaFooterHeightPx(1600), 440)
-})
-
-test('footerParallax settles flush at progress 1 and eases in as the footer reveals', () => {
-  const settled = footerParallax(1, 360)
-  assert.equal(settled.brandY, 0)
-  assert.equal(settled.metaY, 0)
-  assert.equal(settled.metaOpacity, 1)
-
-  const closed = footerParallax(0, 360)
-  assert.equal(closed.metaOpacity, 0)
-  assert.ok(closed.brandY > 0 && closed.metaY > 0)
-
-  let prev = footerParallax(0, 360)
-  for (let p = 0.02; p <= 1.0001; p += 0.02) {
-    const cur = footerParallax(Math.min(1, p), 360)
-    assert.ok(cur.brandY <= prev.brandY + 1e-9, 'brand rises monotonically')
-    assert.ok(cur.metaY <= prev.metaY + 1e-9, 'meta rises monotonically')
-    assert.ok(cur.metaOpacity >= prev.metaOpacity - 1e-9, 'meta fades in monotonically')
-    assert.ok(cur.brandY >= cur.metaY, 'the wordmark always trails the info row')
-    prev = cur
-  }
-})
-
-test('footerParallax clamps progress outside 0..1', () => {
-  assert.deepEqual(footerParallax(-3, 300), footerParallax(0, 300))
-  assert.deepEqual(footerParallax(4, 300), footerParallax(1, 300))
-})
-
-test('footerBloom starts as faint glow, feathers through the pull, and condenses to solid on commit', () => {
-  const start = footerBloom(0)
-  assert.equal(start.solidPct, 0)
-  assert.equal(start.slabOpacity, 0)
-  assert.equal(start.poemOpacity, 1)
-  assert.equal(start.brandOpacity, 0)
-  assert.equal(start.metaOpacity, 0)
-
-  const glow = footerBloom(0.2)
-  assert.equal(glow.solidPct, 0)
-  assert.ok(glow.slabOpacity > 0)
-  assert.equal(glow.brandOpacity, 0)
-
-  const pull = footerBloom(0.4)
-  assert.equal(pull.poemOpacity, 0)
-  assert.equal(pull.brandOpacity, 0)
-  assert.ok(pull.solidPct > 0 && pull.solidPct < 40)
-
-  const end = footerBloom(1)
-  assert.equal(end.solidPct, 100)
-  assert.ok(end.rxPct > 150 && end.ryPct > 160)
-  assert.equal(end.slabOpacity, 1)
-  assert.equal(end.poemOpacity, 0)
-  assert.equal(end.brandOpacity, 1)
-  assert.equal(end.brandBloomY, 0)
-  assert.equal(end.metaOpacity, 1)
-  assert.equal(end.metaBloomY, 0)
-})
-
-test('footerBloom only grows, hides the poem before the wordmark appears, and the colophon follows', () => {
-  let prev = footerBloom(0)
-  for (let p = 0; p <= 1.0001; p += 0.01) {
-    const b = footerBloom(Math.min(1, p))
-    assert.ok(b.poemOpacity === 0 || b.brandOpacity === 0, 'no overlap between the poem and the wordmark')
-    assert.ok(b.metaOpacity <= b.brandOpacity + 1e-12, 'meta follows brand')
-    assert.ok(b.rxPct >= prev.rxPct && b.ryPct >= prev.ryPct && b.solidPct >= prev.solidPct, 'the light only grows')
-    assert.ok(b.centerYFrac <= prev.centerYFrac + 1e-12, 'the light rises toward the middle')
-    assert.ok(b.poemOpacity <= prev.poemOpacity + 1e-12)
-    assert.ok(b.brandOpacity >= prev.brandOpacity - 1e-12)
-    prev = b
   }
 })

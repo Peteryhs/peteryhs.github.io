@@ -1,3 +1,6 @@
+import { projectsData } from './projects'
+import type { IconKind } from '../components/CategoryIcon'
+
 export type TopicId =
   | 'about'
   | 'experience'
@@ -27,17 +30,71 @@ export type Topic = {
   items?: { title: string; text: string; tag?: string }[]
 }
 
+export type FocusId = 'electronics' | 'systems' | 'ml'
+
+interface FocusTrack {
+  id: FocusId
+  year: string
+  kind: IconKind
+  title: string
+  body: string
+  summary: string
+  stack: string
+  linkLabel: string
+  projectSlug?: string
+  scrollTarget?: string
+}
+
+// The introduction, About section and timeline each show part of the same story.
+export const focusTracks: FocusTrack[] = [
+  {
+    id: 'systems',
+    year: '2022',
+    kind: 'systems',
+    title: 'Distributed systems',
+    body: 'I turned a broken HP laptop into Casa, my home server. My family and friends use it to back up photos and share files.',
+    summary: 'I run a homelab for family and friends and help maintain the WATcloud cluster at Waterloo.',
+    stack: 'Slurm · Kubernetes · CrowdSec',
+    linkLabel: 'Sun Systems',
+    projectSlug: 'sun-systems',
+  },
+  {
+    id: 'ml',
+    year: '2023',
+    kind: 'machine-learning',
+    title: 'Machine learning',
+    body: 'Google’s Magic Eraser got me curious about AI. A teammate and I later rebuilt the Pangram text detector using public data.',
+    summary: 'I reproduce results from research papers, fine-tune open models and work on making inference faster.',
+    stack: 'PyTorch · Fine-tuning · Evals',
+    linkLabel: 'AI Detector',
+    projectSlug: 'ai-detector',
+  },
+  {
+    id: 'electronics',
+    year: '2018',
+    kind: 'electronics',
+    title: 'Electronics',
+    body: 'I like opening up broken hardware to see how it works. With cameras, I’m especially curious about how a sensor reading becomes a photo.',
+    summary: 'I tinker with microcontrollers, explore how cameras process images and repair broken hardware.',
+    stack: 'Embedded · Imaging · PCBs',
+    linkLabel: 'Camera gear',
+    scrollTarget: 'hobbies-gear',
+  },
+]
+
+export const trueNorthItems = [...focusTracks].sort((a, b) => a.year.localeCompare(b.year))
+
 export const topics: Topic[] = [
   {
     id: 'about',
     title: 'About Me',
     shortTitle: 'About',
-    preview: 'Peter Shao / PeterYHS, Oakville & Waterloo tech nerd',
+    preview: 'Peter Shao · Oakville & Waterloo · homelab, cameras and languages',
     description: 'A snapshot of who I am, what I build, and what I speak.',
     items: [
       { title: 'Location', text: 'Oakville & Waterloo, ON' },
       { title: 'Program', text: 'Computer Engineering @ University of Waterloo' },
-      { title: 'Freetime', text: 'Homelab Nerd & Audio/camera aficionado' },
+      { title: 'Free time', text: 'Homelab, cameras, and audio gear' },
     ],
   },
   {
@@ -51,7 +108,7 @@ export const topics: Topic[] = [
     id: 'watcloud',
     title: 'WATonomous',
     shortTitle: 'WATonomous',
-    preview: 'Infrastructure Engineer · WATcloud Slurm, Kubernetes & Proxmox',
+    preview: 'Infrastructure Engineer · WATcloud · Slurm, Kubernetes & Proxmox',
     description: 'Operate production Slurm, Kubernetes, and Proxmox infrastructure serving 22 teams, labs, and course groups.',
   },
   {
@@ -65,94 +122,53 @@ export const topics: Topic[] = [
     id: 'truenorth',
     title: 'True North',
     shortTitle: 'True North',
-    preview: 'Six years of engineering · 2018 Electronics, 2022 Systems, 2023 ML.',
-    description: "After six years of engineering, I found a few topics I'm truly passionate about.",
-    items: [
-      {
-        title: 'Electronics',
-        text: 'Technology does incredible things, but it is also flawed. I want to understand it, and improve it for myself and others.',
-        tag: '2018',
-      },
-      {
-        title: 'Distributed systems',
-        text: 'A simple Linux server on my laptop grew into a stack that hosts everything I use. I want to build systems that serve the people around me, not just myself.',
-        tag: '2022',
-      },
-      {
-        title: 'Machine learning',
-        text: "Google's magic erase sparked my interest in AI, LLMs got me into the research papers, not just the models. I want to understand them, and improve their methodology and practicality.",
-        tag: '2023',
-      },
-    ],
+    preview: 'How I got into electronics, distributed systems, and machine learning.',
+    description: 'Three interests that started with things I wanted to understand.',
+    items: trueNorthItems.map(({ year, title, body }) => ({ title, text: body, tag: year })),
   },
   {
     id: 'electronics',
     title: 'Electronics & Hardware',
     shortTitle: 'Electronics',
-    preview: 'Embedded firmware, microcontrollers, and custom hardware',
+    preview: 'Microcontrollers, PCBs, hardware repair and camera gear',
     description: 'Hardware customizations, embedded firmware, and camera engineering.',
   },
   {
     id: 'systems',
     title: 'Distributed Systems',
     shortTitle: 'Systems',
-    preview: 'Homelab clusters, edge networking, and high-availability systems',
+    preview: 'Sun Systems, WATcloud, Linux, Docker, Kubernetes and edge networking',
     description: 'Edge networking, Linux servers, clustering, and data security.',
   },
   {
     id: 'ml',
     title: 'Machine Learning',
     shortTitle: 'ML',
-    preview: 'Fine-tuning open weights, model optimization, & fast inference',
+    preview: 'Pangram, AI Detector, PyTorch, fine-tuning and inference',
     description: 'Applied machine learning, generative models, and inference acceleration.',
   },
   {
     id: 'waterloo',
     title: 'University of Waterloo',
     shortTitle: 'Waterloo',
-    preview: 'University famous for its co-op program in Waterloo, ON',
-    description: 'Waterloo, Ontario · First Year Computer Engineering.',
-    items: [
-      { title: 'Faculty', text: 'Faculty of Engineering (ECE)' },
-      { title: 'Co-op Program', text: '5 co-op terms across tech, infrastructure, and applied engineering' },
-      { title: 'Current Focus', text: 'Applying technical fundamentals in the workforce' },
-    ],
+    preview: 'Computer Engineering ’31 · ECE Co-op · Stream 8',
+    description: 'University of Waterloo, Computer Engineering, class of 2031.',
   },
   {
     id: 'compeng',
     title: 'Computer Engineering',
     shortTitle: 'CompEng',
-    preview: "First year computer engineering, class of '31",
-    description: 'Core domains where I spend my time building and researching.',
-    items: [
-      {
-        title: 'Distributed Systems',
-        text: 'Edge networking & IPS, stack design, data security',
-        tag: 'Systems',
-      },
-      {
-        title: 'Machine Learning',
-        text: 'LLM fine-tuning, research reproduction & optimization, applied ML',
-        tag: 'ML',
-      },
-      {
-        title: 'Electronics & Hardware',
-        text: 'Embedded computing, imaging pipeline engineering, HW repairs',
-        tag: 'Hardware',
-      },
-    ],
+    preview: focusTracks.map(track => track.title).join(' · '),
+    description: 'My interests in computer engineering.',
+    items: focusTracks.map(track => ({ title: track.title, text: track.summary })),
   },
   {
     id: 'projects',
     title: 'Projects',
     shortTitle: 'Projects',
-    preview: 'A collection of everyday utilities, low-latency infrastructure experiments, and ML prototypes.',
-    description: 'From everyday friction utilities to low-latency infrastructure and research.',
-    items: [
-      { title: 'Systems Playground', text: 'Distributed consensus & edge networking experiments.', tag: 'Systems' },
-      { title: 'Useful Little Tools', text: 'Small utilities built for everyday friction.', tag: 'Tools' },
-      { title: 'Practical ML Lab', text: 'Hands-on inference acceleration & model tuning.', tag: 'ML' },
-    ],
+    preview: projectsData.map(project => project.name).join(' · '),
+    description: 'Open-source tools, machine learning and my homelab.',
+    items: projectsData.map(project => ({ title: project.name, text: project.tagline })),
   },
   {
     id: 'passions',
@@ -162,22 +178,22 @@ export const topics: Topic[] = [
     description: 'Capturing moments, recap videos, Minecraft SMPs, and homelab hosting.',
     items: [
       { title: 'Photography', text: 'Trips, spontaneous walks, recap videos, and camera kit.' },
-      { title: 'Minecraft', text: '1.8 PvP, SMPs, Promience II, Deceasedcraftr, and hosting.' },
+      { title: 'Minecraft', text: '1.8 PvP, SMPs, Prominence II, DeceasedCraft, and hosting.' },
     ],
   },
   {
     id: 'photography',
     title: 'Photography & Video Production',
     shortTitle: 'Photography',
-    preview: 'Spontaneous walks, outing recaps, year-in-reviews, & camera gear',
+    preview: 'Photo walks, recap videos, camera gear, Insta360, Sony and Pixel',
     description: 'Capturing moments, recap videos, and camera kit.',
   },
   {
     id: 'minecraft',
     title: 'Minecraft',
     shortTitle: 'Minecraft',
-    preview: '1.8 PvP Bedwars, modern SMPs, modpacks, & friend servers',
-    description: '1.8 PvP, SMPs, Prominence II, and hosting.',
+    preview: 'Bed Wars, SMPs, Prominence II, DeceasedCraft and hosting',
+    description: '1.8 PvP, SMPs, Prominence II, DeceasedCraft, and hosting.',
   },
   {
     id: 'contact',

@@ -1,269 +1,431 @@
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { BottomBounceEffect } from '../src/components/BottomBounceEffect'
-import { lineRiseDonePx } from '../src/components/endPoemEngine'
+import { hasFound, resetSecrets } from '../src/hooks/secrets'
 
-const VIEWPORT = 900
-const LINE_HEIGHT = 24
-const lineTop = (index: number) => 50 + index * 44
-const WAKE_DONE = lineRiseDonePx(lineTop(4), LINE_HEIGHT)
+let sectionTop = 1000
+const viewport = 800
+const originalHeight = window.innerHeight
+const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 800, width: 800, x: 0, y: top, toJSON: () => ({}) })
+const originalRect = HTMLElement.prototype.getBoundingClientRect
 
-const originals = {
-  offsetTop: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop'),
-  offsetHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight'),
-}
-
-function lineIndex(el: HTMLElement) {
-  if (!el.classList.contains('bottom-end-line')) return -1
-  return Array.from(el.parentElement?.children ?? []).indexOf(el)
-}
-
-function mockGeometry() {
-  Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
-    configurable: true,
-    get(this: HTMLElement) {
-      const i = lineIndex(this)
-      return i < 0 ? 0 : lineTop(i)
-    },
-  })
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get(this: HTMLElement) {
-      return lineIndex(this) < 0 ? 0 : LINE_HEIGHT
-    },
-  })
-  Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: VIEWPORT })
-  Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: VIEWPORT })
-}
-
-function restoreGeometry() {
-  if (originals.offsetTop) Object.defineProperty(HTMLElement.prototype, 'offsetTop', originals.offsetTop)
-  else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetTop
-  if (originals.offsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originals.offsetHeight)
-  else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight
-  delete (document.documentElement as unknown as Record<string, unknown>).clientHeight
-  delete (document.documentElement as unknown as Record<string, unknown>).scrollHeight
-}
-
-const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
-
-function wheel(deltaY: number) {
+function scrollToSection(top: number) {
+  sectionTop = top
   act(() => {
-    const event = new WheelEvent('wheel', { deltaY, cancelable: true })
-    Object.defineProperty(event, 'timeStamp', { value: performance.now() })
-    window.dispatchEvent(event)
+    window.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(800)
   })
 }
 
-/** Sends `deltaY` every `every` ms for `total` ms, letting the animation loop run in between. */
-function stream(deltaY: number, every: number, total: number) {
-  for (let t = 0; t < total; t += every) {
-    wheel(deltaY)
-    advance(every)
-  }
-}
-
-function touch(type: string, y?: number) {
-  act(() => {
-    const touches = y === undefined ? [] : [{ clientY: y }]
-    const event = new Event(type, { cancelable: true })
-    Object.defineProperty(event, 'touches', { value: touches })
-    window.dispatchEvent(event)
-  })
-}
-
-describe('End Poem pacing', () => {
-  let container: HTMLElement
-
-  const lift = () => {
-    const wrapper = container.querySelector('.bottom-bounce-wrapper') as HTMLElement
-    const match = /translate3d\(0px, (-?[\d.]+)px/.exec(wrapper.style.transform)
-    return match ? -parseFloat(match[1]) : 0
-  }
-  const spacerOpen = () => parseFloat((container.querySelector('.bottom-mega-footer-spacer') as HTMLElement).style.height || '0') > 0
-
+describe('native End Poem', () => {
   beforeEach(() => {
-    mockGeometry()
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
-    ;({ container } = render(
-      <BottomBounceEffect enableEndPoem>
-        <main>page</main>
-      </BottomBounceEffect>,
-    ))
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-    restoreGeometry()
-  })
-
-  it('does not let one gigantic wheel event rush the poem', () => {
-    wheel(100000)
-    advance(120)
-    expect(lift()).toBeGreaterThan(0)
-    expect(lift()).toBeLessThan(WAKE_DONE / 2)
-    expect(spacerOpen()).toBe(false)
-    advance(400)
-    expect(lift()).toBeLessThan(WAKE_DONE / 2)
-  })
-
-  it('reveals the last line before opening on a continuous pull without a timed pause', () => {
-    stream(90, 80, 800)
-    expect(lift()).toBeGreaterThan(0)
-    expect(lift()).toBeLessThan(WAKE_DONE)
-    expect(spacerOpen()).toBe(false)
-
-    stream(90, 80, 880)
-    expect(lift()).toBeGreaterThanOrEqual(WAKE_DONE)
-    expect(spacerOpen()).toBe(false)
-    stream(90, 80, 480)
-    expect(spacerOpen()).toBe(true)
-    expect(container.querySelector('.bottom-mega-footer')).toHaveClass('is-open')
-  })
-
-  it('lets separated mouse notches accumulate through the first line', () => {
-    stream(90, 220, 1320)
-    expect(lift()).toBeGreaterThan(90)
-    expect(lift()).toBeLessThan(WAKE_DONE)
-    expect(spacerOpen()).toBe(false)
-  })
-
-  it('supports a slow mouse wheel without losing progress between notches', () => {
-    stream(100, 280, 4500)
-    expect(spacerOpen()).toBe(true)
-  })
-
-  it.each([0, 1])('holds a wheel pull while mouse button %i is down and springs back on release', (button) => {
-    stream(90, 80, 720)
-    act(() => { window.dispatchEvent(new MouseEvent('mousedown', { button })) })
-    advance(200)
-    const pinned = lift()
-    expect(pinned).toBeGreaterThan(0)
-    advance(5000)
-    expect(lift()).toBe(pinned)
-    wheel(90)
-    advance(500)
-    expect(lift()).toBeGreaterThan(pinned)
-    act(() => { window.dispatchEvent(new MouseEvent('mouseup', { button })) })
-    advance(380)
-    expect(lift()).toBe(0)
-    expect(spacerOpen()).toBe(false)
-  })
-
-  it('holds a stationary finger and lets a new touch catch a returning pull', () => {
-    touch('touchstart', 800)
-    touch('touchmove', 670)
-    advance(32)
-    const peak = lift()
-    advance(3000)
-    expect(lift()).toBe(peak)
-    touch('touchend')
-    advance(64)
-    const caught = lift()
-    expect(caught).toBeGreaterThan(0)
-    expect(caught).toBeLessThan(peak)
-    touch('touchstart', 500)
-    advance(3000)
-    expect(lift()).toBe(caught)
-    touch('touchend')
-    advance(380)
-    expect(lift()).toBe(0)
-  })
-
-  it('does not retract when a slowing trackpad settles into a sustained light scroll', () => {
-    stream(12, 16, 480)
-    for (const delta of [11, 10, 9, 8, 7, 6, 4, 2, 1]) {
-      wheel(delta)
-      advance(16)
-    }
-    const before = lift()
-    stream(1, 16, 1500)
-    expect(lift()).toBeGreaterThanOrEqual(before)
-    expect(spacerOpen()).toBe(false)
-    advance(600)
-    expect(lift()).toBe(0)
-  })
-
-  it('lets repeated trackpad strokes build while ignoring each decaying tail', () => {
-    for (let i = 0; i < 7; i++) {
-      stream(24, 16, 224)
-      for (let tail = 22; tail > 4; tail *= 0.85) {
-        wheel(tail)
-        advance(16)
+    resetSecrets()
+    sectionTop = 1000
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewport })
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.classList.contains('bottom-end-poem')) return rect(sectionTop, 900)
+      const offset = parseFloat(this.closest<HTMLElement>('.bottom-end-poem, .bottom-bounce-wrapper')?.style.getPropertyValue('--end-offset') || '0')
+      if (this.classList.contains('bottom-end-poem-inner')) return rect(sectionTop + offset, 500)
+      if (this.classList.contains('end-landscape')) return rect(sectionTop + offset, 900)
+      if (this.classList.contains('end-sun')) return { ...rect(sectionTop + offset + 800, 50), width: 50 }
+      if (this.classList.contains('site-footer')) return rect(sectionTop + offset - 150, 50)
+      if (this.classList.contains('bottom-end-line')) {
+        const index = Array.from(this.parentElement?.children ?? []).indexOf(this)
+        return rect(sectionTop + offset + 80 + index * 80, 24)
       }
-      advance(80)
+      if (this.classList.contains('bottom-mega-footer')) return rect(sectionTop + 900, 350)
+      return rect(0, 0)
     }
-    expect(spacerOpen()).toBe(true)
   })
+  afterEach(() => {
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight })
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  const mount = () => render(<BottomBounceEffect enableEndPoem><main><header id="top">Top</header><footer className="site-footer">Footer</footer></main></BottomBounceEffect>)
 
-  it('allows one deliberate touch drag but not a flick over the same distance', () => {
-    touch('touchstart', 800)
-    touch('touchmove', 100)
-    advance(32)
-    expect(lift()).toBeLessThan(WAKE_DONE / 2)
-    touch('touchend')
-    advance(360)
-    expect(lift()).toBe(0)
-    expect(spacerOpen()).toBe(false)
-
-    touch('touchstart', 800)
-    for (let y = 780; y >= 100; y -= 20) {
-      touch('touchmove', y)
-      advance(32)
+  it('runs the sunset only while the valley and tab are visible', () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    let intersect: (entries: { isIntersecting: boolean }[]) => void
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: typeof intersect) { intersect = callback }
+      observe = observe
+      disconnect = disconnect
+    })
+    try {
+      const { container, unmount } = mount()
+      const scene = container.querySelector('.end-landscape')
+      expect(observe).toHaveBeenCalledWith(container.querySelector('.end-valley'))
+      expect(scene).not.toHaveAttribute('data-active')
+      intersect!([{ isIntersecting: true }])
+      expect(scene).toHaveAttribute('data-active')
+      hidden.mockReturnValue(true)
+      fireEvent(document, new Event('visibilitychange'))
+      expect(scene).not.toHaveAttribute('data-active')
+      hidden.mockReturnValue(false)
+      fireEvent(document, new Event('visibilitychange'))
+      expect(scene).toHaveAttribute('data-active')
+      intersect!([{ isIntersecting: false }])
+      expect(scene).not.toHaveAttribute('data-active')
+      unmount()
+      expect(disconnect).toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
     }
-    touch('touchend')
-    expect(spacerOpen()).toBe(true)
   })
 
-  it.each(['touchend', 'touchcancel'])('releases immediately on %s without a hidden hold', (type) => {
-    touch('touchstart', 800)
-    for (let y = 780; y >= 260; y -= 20) {
-      touch('touchmove', y)
-      advance(32)
+  it('keeps one palette throughout the reveal and draws again after a full exit', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.1)
+    const { container } = mount()
+    const scene = container.querySelector('.bottom-ending')
+    const footer = container.querySelector('.bottom-mega-footer')
+    scrollToSection(-400)
+    random.mockReturnValue(0.9)
+    scrollToSection(699)
+    scrollToSection(-400)
+    expect(scene).toHaveClass('is-blue')
+    expect(footer).toHaveClass('is-blue')
+    scrollToSection(800)
+    random.mockReturnValue(0.1)
+    scrollToSection(900)
+    scrollToSection(-400)
+    expect(scene).toHaveClass('is-yellow')
+    expect(footer).toHaveClass('is-yellow')
+  })
+
+  it('cancels any trailing reveal on the first upward scroll event', () => {
+    const { container } = mount()
+    const first = container.querySelector<HTMLElement>('.bottom-end-word')!
+    scrollToSection(650)
+    sectionTop = 600
+    fireEvent.scroll(window)
+    act(() => { vi.advanceTimersByTime(32) })
+    sectionTop = 730
+    fireEvent.scroll(window)
+    expect(first.style.opacity).toBe('0')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('never lifts a word against a small upward scroll, even during the fade', () => {
+    const { container } = mount()
+    const first = container.querySelector<HTMLElement>('.bottom-end-word')!
+    const rise = () => parseFloat(first.style.translate.split(' ')[1] || '0')
+    sectionTop = 700
+    fireEvent.scroll(window)
+    act(() => { vi.advanceTimersByTime(32) })
+    const before = rise()
+    sectionTop = 701
+    fireEvent.scroll(window)
+    expect(rise()).toBeGreaterThan(before)
+    const held = first.style.cssText
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(first.style.cssText).toBe(held)
+  })
+
+  it('holds the revealed words when scrolling stops and reverses with the page', () => {
+    const { container } = mount()
+    scrollToSection(650)
+    const first = container.querySelector<HTMLElement>('.bottom-end-word')!
+    expect(first.style.opacity).toBe('1')
+    expect(hasFound('bounce')).toBe(true)
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(first.style.opacity).toBe('1')
+    scrollToSection(1000)
+    expect(first.style.opacity).toBe('0')
+    expect(container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!.style.transform).toBe('')
+  })
+
+  it('returns to the same partially glowing words after small or large scroll steps', () => {
+    const { container } = mount()
+    const painting = () => Array.from(container.querySelectorAll<HTMLElement>('.bottom-end-word'), (word) => word.style.cssText)
+    scrollToSection(609)
+    const partial = painting()
+    expect(partial.some((style) => style.includes('--word-heat'))).toBe(true)
+    expect(hasFound('endpoem')).toBe(false)
+    scrollToSection(709)
+    for (let top = 704; top >= 609; top -= 5) scrollToSection(top)
+    expect(painting()).toEqual(partial)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('slows the scene, holds it on release and retraces it exactly without moving the scroll position', () => {
+    const { container } = mount()
+    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    const offset = () => parseFloat(poem.style.getPropertyValue('--end-offset') || '0')
+    const scrollBy = vi.spyOn(window, 'scrollBy')
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+    container.querySelector<HTMLElement>('.bottom-end-poem-inner')!.style.marginBottom = '400px'
+    fireEvent.resize(window)
+    scrollToSection(400)
+    const held = offset()
+    expect(held).toBeGreaterThan(150)
+    expect(held).toBeLessThan(250)
+    expect(wrapper.style.getPropertyValue('--end-offset')).toBe(poem.style.getPropertyValue('--end-offset'))
+    expect(hasFound('endpoem')).toBe(false)
+    fireEvent.touchEnd(window)
+    act(() => { vi.advanceTimersByTime(10000) })
+    expect(offset()).toBe(held)
+    expect(vi.getTimerCount()).toBe(0)
+    scrollToSection(-100)
+    expect(offset()).toBe(400)
+    expect(hasFound('endpoem')).toBe(true)
+    scrollToSection(400)
+    fireEvent.resize(window)
+    expect(offset()).toBe(held)
+    scrollToSection(900)
+    expect(offset()).toBe(0)
+    expect(wrapper.style.translate).toBe('')
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('leaves touch scrolling to the browser through reversals and toolbar resizes', () => {
+    const media = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...media(query), matches: query === '(pointer: coarse)',
+    }))
+    const scrollBy = vi.spyOn(window, 'scrollBy')
+    const scrollTo = vi.spyOn(window, 'scrollTo')
+    const { container } = mount()
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    const inner = container.querySelector<HTMLElement>('.bottom-end-poem-inner')!
+    const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-word')]
+    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
+    const track = wrapper.parentElement!
+    expect(poem.style.getPropertyValue('--pin-rise')).toBe('480px')
+    expect(track.style.getPropertyValue('--pin-rise')).toBe('480px')
+    for (const [top, height] of [[610, 800], [405, 856], [560, 856], [610, 800]]) {
+      sectionTop = top
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
+      fireEvent.resize(window)
+      fireEvent.scroll(window)
+      expect(wrapper.style.translate).toBe('')
+      // The page offset is for anchor navigation only. Both sticky boxes
+      // move upwards in lockstep, with no individual paragraph offsets.
+      expect(poem.style.getPropertyValue('--end-offset')).toBe('')
+      expect(parseFloat(track.style.getPropertyValue('--rise'))).toBeGreaterThan(0)
+      expect(track.style.getPropertyValue('--rise')).toBe(poem.style.getPropertyValue('--rise'))
+      expect(inner.style.translate).toBe('')
+      expect(words.every(word => !word.style.translate || parseFloat(word.style.translate.split(' ')[1]) <= 10)).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
     }
-    const peak = lift()
-    expect(peak).toBeGreaterThan(WAKE_DONE * 0.8)
-    touch(type)
-    advance(100)
-    expect(lift()).toBeLessThan(peak / 4)
-    advance(280)
-    expect(lift()).toBe(0)
-    expect(spacerOpen()).toBe(false)
+    expect(words[0].style.opacity).toBe('1')
+    expect(words.at(-1)!.style.opacity).toBe('0')
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  it('absorbs a hard flick with a decaying momentum tail without queuing a reveal', () => {
-    for (let delta = 1500; delta > 1; delta *= 0.92) {
-      wheel(delta)
-      advance(16)
+  it('reverses the individual touch lifts and holds the partial wave on release', () => {
+    const media = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...media(query), matches: query === '(pointer: coarse)',
+    }))
+    const { container } = mount()
+    const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-line:first-child .bottom-end-word')]
+    const appearance = () => words.map(({ style }) => [
+      style.translate, style.opacity, style.filter, style.getPropertyValue('--word-heat'),
+    ])
+    const poem = container.querySelector<HTMLElement>('.bottom-end-poem')!
+    const rise = () => parseFloat(poem.style.getPropertyValue('--rise'))
+    scrollToSection(601)
+    const held = rise()
+    const partial = appearance()
+    expect(words[0].style.opacity).toBe('1')
+    expect(Number(words[3].style.opacity)).toBeGreaterThan(0)
+    expect(Number(words[3].style.opacity)).toBeLessThan(1)
+    expect(words[3].style.translate).not.toBe(words[6].style.translate)
+    expect(words[6].style.opacity).toBe('0')
+    fireEvent.touchEnd(window)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(appearance()).toEqual(partial)
+    scrollToSection(410)
+    expect(rise()).toBeGreaterThan(held)
+    scrollToSection(601)
+    expect(rise()).toBe(held)
+    expect(appearance()).toEqual(partial)
+  })
+
+  it('reserves Escape for open dialogs, then returns focus to the original footer', () => {
+    const { container } = mount()
+    const footer = container.querySelector<HTMLElement>('.site-footer')!
+    const scrollBy = vi.spyOn(window, 'scrollBy')
+    container.querySelector<HTMLElement>('.bottom-end-poem-inner')!.style.marginBottom = '400px'
+    fireEvent.resize(window)
+    scrollToSection(-300)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    container.append(dialog)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(scrollBy).not.toHaveBeenCalled()
+    dialog.remove()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(scrollBy).toHaveBeenCalledWith({ top: -1200, behavior: 'smooth' })
+    expect(footer).toHaveFocus()
+  })
+
+  it('returns to the same glow width when scrolling back out of the sunset', () => {
+    const { container } = mount()
+    const glow = container.querySelector<HTMLElement>('.bottom-end-glow')!
+    scrollToSection(600)
+    const wide = glow.style.transform
+    scrollToSection(250)
+    const narrow = glow.style.transform
+    expect(narrow).not.toBe(wide)
+    scrollToSection(-25)
+    expect(glow.style.opacity).toBe('0.5')
+    scrollToSection(250)
+    expect(glow.style.transform).toBe(narrow)
+    expect(glow.style.opacity).toBe('1')
+    scrollToSection(600)
+    expect(glow.style.transform).toBe(wide)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('discovers the last line and fades the glow as the section ends', () => {
+    const { container } = mount()
+    scrollToSection(300)
+    expect(hasFound('endpoem')).toBe(true)
+    scrollToSection(-100)
+    expect(container.querySelector<HTMLElement>('.bottom-end-glow')!.style.opacity).toBe('0')
+  })
+
+  it('uses accessible content and returns focus to the top', () => {
+    mount()
+    expect(screen.getByRole('region', { name: 'Minecraft End Poem by Julian Gough' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Closing footer' })).toBeInTheDocument()
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Back to top ↑' }))
+    expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+    expect(document.activeElement?.id).toBe('top')
+    scroll.mockRestore()
+  })
+
+  it('does not intercept wheel or touch on the home ending', () => {
+    mount()
+    const wheel = new WheelEvent('wheel', { deltaY: 150, cancelable: true })
+    expect(window.dispatchEvent(wheel)).toBe(true)
+    const touch = new Event('touchmove', { cancelable: true })
+    expect(window.dispatchEvent(touch)).toBe(true)
+  })
+})
+
+describe('case-study bounce', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 800 })
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 800 })
+  })
+  afterEach(() => {
+    delete (document.documentElement as unknown as Record<string, unknown>).clientHeight
+    delete (document.documentElement as unknown as Record<string, unknown>).scrollHeight
+    vi.useRealTimers()
+  })
+  it('holds a mouse pull and springs back on release', () => {
+    const { container } = render(<BottomBounceEffect><main>Case study</main></BottomBounceEffect>)
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mousedown', { button: 0 }))
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 180 }))
+      vi.advanceTimersByTime(500)
+    })
+    const held = wrapper.style.transform
+    expect(held).toContain('translate3d')
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(wrapper.style.transform).toBe(held)
+    act(() => {
+      window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }))
+      vi.advanceTimersByTime(500)
+    })
+    expect(wrapper.style.transform).toBe('')
+  })
+  it('lets a touch pull reverse and spring back', () => {
+    const { container } = render(<BottomBounceEffect><main>Case study</main></BottomBounceEffect>)
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    const touch = (type: string, y?: number) => {
+      const event = new Event(type, { cancelable: true })
+      Object.defineProperty(event, 'touches', { value: y === undefined ? [] : [{ clientY: y }] })
+      window.dispatchEvent(event)
     }
-    expect(lift()).toBe(0)
-    expect(spacerOpen()).toBe(false)
+    act(() => {
+      touch('touchstart', 700)
+      touch('touchmove', 400)
+      vi.advanceTimersByTime(32)
+    })
+    expect(wrapper.style.transform).toContain('translate3d')
+    act(() => {
+      touch('touchmove', 700)
+      vi.advanceTimersByTime(32)
+    })
+    expect(wrapper.style.transform).toBe('')
   })
 
-  it('springs closed promptly even if released on the very last line', () => {
-    stream(90, 80, 1680)
-    expect(lift()).toBeGreaterThanOrEqual(WAKE_DONE)
-    advance(350)
-    expect(lift()).toBeLessThan(WAKE_DONE / 4)
-    advance(250)
-    expect(spacerOpen()).toBe(false)
-    expect(lift()).toBe(0)
+  it('releases a touch pull when the gesture is cancelled', () => {
+    const { container } = render(<BottomBounceEffect><main>Case study</main></BottomBounceEffect>)
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    const touch = (type: string, y?: number) => {
+      const event = new Event(type, { cancelable: true })
+      Object.defineProperty(event, 'touches', { value: y === undefined ? [] : [{ clientY: y }] })
+      window.dispatchEvent(event)
+    }
+    act(() => {
+      touch('touchstart', 700)
+      touch('touchmove', 400)
+      vi.advanceTimersByTime(32)
+    })
+    expect(wrapper.style.transform).toContain('translate3d')
+    act(() => {
+      touch('touchcancel')
+      vi.advanceTimersByTime(500)
+    })
+    expect(wrapper.style.transform).toBe('')
   })
 
-  it('can reverse a deep pull and catch the spring without opening the footer', () => {
-    stream(90, 80, 1680)
-    wheel(-50)
-    advance(64)
-    const returning = lift()
-    expect(returning).toBeGreaterThan(0)
-    expect(returning).toBeLessThan(WAKE_DONE)
-    wheel(90)
-    advance(80)
-    expect(lift()).toBeGreaterThan(returning)
-    expect(lift()).toBeLessThan(WAKE_DONE)
-    advance(600)
-    expect(spacerOpen()).toBe(false)
-    expect(lift()).toBe(0)
+  it('disables the bounce under reduced motion', () => {
+    const original = window.matchMedia
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...original(query),
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    const { container, unmount } = render(<BottomBounceEffect><main>Case study</main></BottomBounceEffect>)
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    act(() => {
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 180 }))
+      vi.advanceTimersByTime(200)
+    })
+    expect(wrapper.style.transform).toBe('')
+    expect(document.documentElement).not.toHaveClass('has-custom-overscroll')
+    unmount()
+    matchMedia.mockRestore()
   })
+
+  it('removes listeners, animation and overscroll styling on teardown', () => {
+    const original = window.matchMedia
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...original(query),
+      matches: query === '(hover: hover) and (pointer: fine)',
+    }))
+    const { container, unmount } = render(<BottomBounceEffect><main>Case study</main></BottomBounceEffect>)
+    const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    expect(document.documentElement).toHaveClass('has-custom-overscroll')
+    act(() => {
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 180 }))
+      vi.advanceTimersByTime(32)
+    })
+    expect(wrapper.style.transform).toContain('translate3d')
+    unmount()
+    expect(wrapper.style.transform).toBe('')
+    expect(document.documentElement).not.toHaveClass('has-custom-overscroll')
+    act(() => {
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 180 }))
+      vi.advanceTimersByTime(500)
+    })
+    expect(wrapper.style.transform).toBe('')
+    matchMedia.mockRestore()
+  })
+
 })

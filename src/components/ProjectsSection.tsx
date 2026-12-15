@@ -266,7 +266,7 @@ export function ProjectCard({
               target="_blank"
               rel="noopener noreferrer"
               className="project-link-btn project-link-marketplace"
-              aria-label={`View on OpenWebUI marketplace: ${getMarketplaceLabel(url)}`}
+              aria-label={`View on Open WebUI marketplace: ${getMarketplaceLabel(url)}`}
             >
               <MarketplaceIcon />
               <span>{getMarketplaceLabel(url)}</span>
