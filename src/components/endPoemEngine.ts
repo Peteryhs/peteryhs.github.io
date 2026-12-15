@@ -9,6 +9,11 @@ export function lineRiseProgress(depth: number, readingHeight: number): number {
   return Math.max(0, depth - readingHeight) / WORD_SCROLL_PX
 }
 
+/** Advance from the first line to the last at the same pace as the words. */
+export function pageRise(progress: number, wordCount: number, lineDistance: number): number {
+  return lineDistance * clamp(progress / wordCount)
+}
+
 export function wordFade(progress: number, wordIndex: number): number {
   return clamp(progress - wordIndex)
 }

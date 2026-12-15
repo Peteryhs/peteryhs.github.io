@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { END_POEM_LINES } from '../content/endPoem'
 import { discover } from '../hooks/secrets'
-import { footerParallax, horizonGlow, lineRiseProgress, WORD_SCROLL_PX, wordEmergence, wordFade } from './endPoemEngine'
+import { footerParallax, horizonGlow, lineRiseProgress, pageRise, WORD_SCROLL_PX, wordEmergence, wordFade } from './endPoemEngine'
 import { EndLandscape } from './EndLandscape'
 import { usePlainBounce } from './usePlainBounce'
 
+const EDGE_GAP = 64
 const POEM = END_POEM_LINES.map((line) => ({ line, words: line.text.split(' ') }))
 const randomTone = () => Math.random() < 0.5 ? 'blue' : 'yellow'
 
@@ -41,20 +42,23 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     const wrapper = wrapperRef.current
     const inner = track?.querySelector<HTMLElement>('.bottom-end-poem')
     const stage = track?.querySelector<HTMLElement>('.bottom-end-stage')
+    const firstLine = inner?.querySelector<HTMLElement>('.bottom-end-line')
+    const landscape = track?.querySelector<HTMLElement>('.end-landscape')
     const lastLine = track?.querySelector<HTMLElement>('.bottom-end-line.is-wake')
     const copyright = stage?.querySelector<HTMLElement>('.site-footer')
     const sun = track?.querySelector<HTMLElement>('.end-sun')
-    if (!enableEndPoem || !sun || !ending || !track || !inner || !stage || !lastLine || !footer || !glow || !wrapper) return
+    if (!enableEndPoem || !sun || !ending || !track || !inner || !stage || !firstLine || !lastLine || !landscape || !footer || !glow || !wrapper) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const words = Array.from(track.querySelectorAll<HTMLElement>('.bottom-end-word'))
     let viewport = 0
     let readingHeight = 0
+    let rise = 0
     let copyrightBottom = 0
     let sunDepth = 0
     let sunSize = 0
     let width = 0
     let footerHeight = 0
-    let previousDepth = 0
+    let visible = false
     let previousProgress = -1
 
     const update = () => {
@@ -63,11 +67,20 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
       // individual word lifts never feed back into the scroll distance.
       const box = track.getBoundingClientRect()
       const depth = Math.max(0, viewport - box.top)
-      if (!depth && !previousDepth && previousProgress >= 0) return
-      if (!depth && previousDepth) setTone(randomTone())
-      previousDepth = depth
+      if (depth <= copyrightBottom && !visible && previousProgress >= 0) return
+      if (depth <= copyrightBottom && visible) setTone(randomTone())
+      visible = depth > copyrightBottom
 
       const progress = lineRiseProgress(depth, readingHeight)
+      // Move a single sticky box upward. The browser handles normal scroll
+      // on either side of the reveal, including when the reader reverses.
+      const lifted = pageRise(progress, words.length, rise)
+      stage.style.top = `${viewport - readingHeight - lifted}px`
+      // scrollIntoView includes the sticky offset of its target.
+      const offset = Math.min(progress, words.length) * WORD_SCROLL_PX - lifted
+      wrapper.style.setProperty('--end-offset', offset ? `${offset}px` : '')
+      const after = Math.max(0, progress - words.length) * WORD_SCROLL_PX
+      landscape.style.opacity = String(Math.min(1, after / EDGE_GAP))
       for (const [index, word] of words.entries()) {
         const p = wordFade(progress, index)
         if (previousProgress >= 0 && p === wordFade(previousProgress, index)) continue
@@ -94,26 +107,32 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     }
 
     const resize = () => {
-      if (reduced.matches) return
+      if (reduced.matches) {
+        wrapper.style.removeProperty('--end-offset')
+        return
+      }
       // Use the same stable viewport as CSS so mobile browser bars cannot
       // advance the poem when they open or close.
       viewport = parseFloat(getComputedStyle(ending).minHeight) || window.innerHeight
       footerHeight = footer.getBoundingClientRect().height || 1
       inner.style.setProperty('--footer-height', `${footerHeight}px`)
-      const stageTop = stage.getBoundingClientRect().top
-      copyrightBottom = copyright ? copyright.getBoundingClientRect().bottom - stageTop : 0
-      // Pin the copyright and verse together, leaving room for the edge light.
-      readingHeight = lastLine.getBoundingClientRect().bottom - stageTop + 80
-      stage.style.top = `${viewport - readingHeight}px`
+      const page = stage.getBoundingClientRect()
+      copyrightBottom = copyright ? copyright.getBoundingClientRect().bottom - page.top : 0
+      const firstBottom = firstLine.getBoundingClientRect().bottom
+      readingHeight = firstBottom - page.top + EDGE_GAP
+      rise = lastLine.getBoundingClientRect().bottom - firstBottom
 
-      // The sky starts below the viewport until every word has settled.
+      // Part of the scroll is already covered by the distance the page rises.
+      // Subtract it so the sticky boundary releases exactly on the final word.
       const scene = inner.getBoundingClientRect()
-      const skyStart = readingHeight + words.length * WORD_SCROLL_PX
       track.style.setProperty('--scene-height', `${scene.height}px`)
-      track.style.setProperty('--sky-start', `${skyStart}px`)
+      track.style.setProperty('--track-height', `${page.height + words.length * WORD_SCROLL_PX - rise}px`)
+      previousProgress = -1
       const sunBox = sun.getBoundingClientRect()
       sunSize = sunBox.width
-      sunDepth = sunBox.top - track.getBoundingClientRect().top - copyrightBottom + sunBox.height / 2
+      // On short screens the sun can already be at the edge when the sky fades in.
+      const revealEnd = readingHeight + words.length * WORD_SCROLL_PX
+      sunDepth = Math.max(sunBox.top - track.getBoundingClientRect().top, revealEnd) + sunBox.height / 2 - copyrightBottom
       width = scene.width
       update()
     }
@@ -131,6 +150,7 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
     observer?.observe(inner)
     observer?.observe(stage)
+    observer?.observe(firstLine)
     observer?.observe(lastLine)
     observer?.observe(footer)
     observer?.observe(wrapper)
@@ -142,6 +162,8 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     reduced.addEventListener('change', resize)
     return () => {
       observer?.disconnect()
+      wrapper.style.removeProperty('--end-offset')
+      stage.style.top = ''
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', onKeyDown)
@@ -157,13 +179,12 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
 
   let wordIndex = 0
   return (
-    <>
-      <div ref={wrapperRef} className="bottom-bounce-wrapper">{children}</div>
-      {!enableEndPoem && <div ref={bounceGlowRef} className="bottom-overscroll-gradient" aria-hidden="true" style={{ opacity: 0 }} />}
-      {enableEndPoem && (
-        <div className={`bottom-ending is-${tone}`}>
-          <div ref={trackRef} className="bottom-end-track">
-            <div className="bottom-end-stage">
+    <div className={enableEndPoem ? `bottom-ending is-${tone}` : undefined}>
+      <div ref={trackRef} className={enableEndPoem ? 'bottom-end-track' : undefined}>
+        <div className={enableEndPoem ? 'bottom-end-stage' : undefined}>
+          <div ref={wrapperRef} className="bottom-bounce-wrapper">{children}</div>
+          {enableEndPoem && (
+            <>
               <div className="longform-content">
                 <div className="longform-container">{siteFooter}</div>
               </div>
@@ -181,29 +202,36 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
                   </p>
                 ))}
               </section>
-            </div>
+            </>
+          )}
+        </div>
+        {enableEndPoem && (
+          <>
             <EndLandscape />
             <div ref={glowRef} className="bottom-end-glow" aria-hidden="true" />
-          </div>
-          <aside ref={footerRef} className={`bottom-mega-footer is-${tone}`} aria-label="Closing footer">
-            <div className="bottom-mega-footer-inner">
-              <div ref={metaRef} className="bottom-mega-footer-meta">
-                <div className="bottom-mega-footer-id">
-                  <p className="bottom-mega-footer-name">Peter Shao</p>
-                  <p className="bottom-mega-footer-sub">Oakville &amp; Waterloo, ON · Computer Engineering &rsquo;31</p>
-                </div>
-                <div className="bottom-mega-footer-signoff">
-                  <p className="bottom-mega-footer-thanks">Thanks for reading.</p>
-                  <button className="bottom-mega-footer-cue" type="button" onClick={backToTop}>Back to top ↑</button>
-                </div>
+          </>
+        )}
+      </div>
+      {!enableEndPoem && <div ref={bounceGlowRef} className="bottom-overscroll-gradient" aria-hidden="true" style={{ opacity: 0 }} />}
+      {enableEndPoem && (
+        <aside ref={footerRef} className={`bottom-mega-footer is-${tone}`} aria-label="Closing footer">
+          <div className="bottom-mega-footer-inner">
+            <div ref={metaRef} className="bottom-mega-footer-meta">
+              <div className="bottom-mega-footer-id">
+                <p className="bottom-mega-footer-name">Peter Shao</p>
+                <p className="bottom-mega-footer-sub">Oakville &amp; Waterloo, ON · Computer Engineering &rsquo;31</p>
               </div>
-              <div ref={brandRef} className="bottom-mega-footer-brand">
-                PETERYHS<span className="bottom-mega-footer-dot">.</span>
+              <div className="bottom-mega-footer-signoff">
+                <p className="bottom-mega-footer-thanks">Thanks for reading.</p>
+                <button className="bottom-mega-footer-cue" type="button" onClick={backToTop}>Back to top ↑</button>
               </div>
             </div>
-          </aside>
-        </div>
+            <div ref={brandRef} className="bottom-mega-footer-brand">
+              PETERYHS<span className="bottom-mega-footer-dot">.</span>
+            </div>
+          </div>
+        </aside>
       )}
-    </>
+    </div>
   )
 }

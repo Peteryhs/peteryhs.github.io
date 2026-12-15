@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { footerParallax, horizonGlow, lineRiseProgress, springReturn, WORD_SCROLL_PX, wordEmergence, wordFade } from '../src/components/endPoemEngine.ts'
+import { footerParallax, horizonGlow, lineRiseProgress, pageRise, springReturn, WORD_SCROLL_PX, wordEmergence, wordFade } from '../src/components/endPoemEngine.ts'
 import { END_POEM_LINES } from '../src/content/endPoem.ts'
 
 test('each word gets a full scroll interval, including across line breaks', () => {
@@ -17,6 +17,20 @@ test('each word gets a full scroll interval, including across line breaks', () =
     for (let j = 0; j < count; j++) {
       assert.equal(wordFade(halfway, j), j < i ? 1 : j === i ? 0.5 : 0)
     }
+  }
+})
+
+test('the page rises uniformly across all words and releases without a jump', () => {
+  const count = 33
+  const travel = count * WORD_SCROLL_PX
+  for (const rise of [192, 220.5, 268]) {
+    const extra = travel - rise
+    const position = px => Math.max(px - extra, pageRise(px / WORD_SCROLL_PX, count, rise))
+    assert.equal(position(0), 0)
+    for (let i = 1; i <= count; i++) {
+      assert.ok(Math.abs(position(i * WORD_SCROLL_PX) - rise * i / count) < 1e-9)
+    }
+    assert.equal(position(travel + 1), rise + 1)
   }
 })
 

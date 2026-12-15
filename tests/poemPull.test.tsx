@@ -6,7 +6,8 @@ import { hasFound, resetSecrets } from '../src/hooks/secrets'
 
 let sectionTop = 1000
 const viewport = 800
-const readingHeight = 560
+const readingHeight = 304
+const rise = 240
 const revealTop = viewport - readingHeight
 const copyrightBottom = 160
 const sunCenter = 4600
@@ -35,7 +36,10 @@ describe('native End Poem', () => {
       if (this.classList.contains('bottom-end-poem')) return rect(stageTop + 200, 500)
       if (this.classList.contains('end-sun')) return { ...rect(sectionTop + sunCenter - 25, 50), width: 50 }
       if (this.classList.contains('site-footer')) return rect(stageTop + copyrightBottom - 50, 50)
-      if (this.classList.contains('is-wake')) return rect(stageTop + readingHeight - 80 - 24, 24)
+      if (this.classList.contains('bottom-end-line')) {
+        const lift = this.classList.contains('is-wake') ? rise : 0
+        return rect(stageTop + readingHeight - 64 - 24 + lift, 24)
+      }
       if (this.classList.contains('bottom-mega-footer')) return rect(sectionTop + 4700, 350)
       return rect(0, 0)
     }
@@ -91,7 +95,7 @@ describe('native End Poem', () => {
     const footer = container.querySelector('.bottom-mega-footer')
     scrollToSection(-400)
     random.mockReturnValue(0.9)
-    scrollToSection(699)
+    scrollToSection(revealTop - 10)
     scrollToSection(-400)
     expect(scene).toHaveClass('is-blue')
     expect(footer).toHaveClass('is-blue')
@@ -167,12 +171,17 @@ describe('native End Poem', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo')
     const { container } = mount()
     const wrapper = container.querySelector<HTMLElement>('.bottom-bounce-wrapper')!
+    const stage = container.querySelector<HTMLElement>('.bottom-end-stage')!
+    const sky = container.querySelector<HTMLElement>('.end-landscape')!
     const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-word')]
     const appearance = () => words.map(word => word.style.cssText)
     scrollToSection(revealTop)
     expect(hasFound('bounce')).toBe(false)
     scrollToSection(revealTop - 3.5 * WORD_SCROLL_PX)
     const partial = appearance()
+    const partialTop = parseFloat(stage.style.top)
+    expect(partialTop).toBeCloseTo(revealTop - 3.5 / words.length * rise)
+    expect(sky.style.opacity).toBe('0')
     expect(hasFound('bounce')).toBe(true)
     expect(words.slice(0, 3).every(word => word.style.opacity === '1')).toBe(true)
     expect(Number(words[3].style.opacity)).toBeGreaterThan(0)
@@ -186,12 +195,18 @@ describe('native End Poem', () => {
     expect(hasFound('endpoem')).toBe(false)
     scrollToSection(revealTop - words.length * WORD_SCROLL_PX)
     expect(hasFound('endpoem')).toBe(true)
+    expect(parseFloat(stage.style.top)).toBe(revealTop - rise)
+    expect(sky.style.opacity).toBe('0')
+    scrollToSection(revealTop - (words.length + 1) * WORD_SCROLL_PX)
+    expect(sky.style.opacity).toBe('1')
     expect(words.every(word => word.style.opacity === '1')).toBe(true)
     expect(wrapper.style.translate).toBe('')
     expect(wrapper.style.transform).toBe('')
     scrollToSection(revealTop - 3.5 * WORD_SCROLL_PX)
     fireEvent.resize(window)
     expect(appearance()).toEqual(partial)
+    expect(parseFloat(stage.style.top)).toBe(partialTop)
+    expect(sky.style.opacity).toBe('0')
     expect(scrollBy).not.toHaveBeenCalled()
     expect(scrollTo).not.toHaveBeenCalled()
   })

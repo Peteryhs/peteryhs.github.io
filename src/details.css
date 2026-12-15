@@ -1012,12 +1012,16 @@ button.hobbies-ign-badge:focus-visible {
   padding-bottom: 0;
 }
 
+.bottom-bounce-wrapper .longform-section {
+  scroll-margin-top: calc(2rem + var(--end-offset, 0px));
+}
+
 .bottom-end-stage {
   position: sticky;
   z-index: 2;
 }
 
-.bottom-end-stage .longform-content {
+.bottom-end-stage > .longform-content {
   padding-top: 0;
 }
 
@@ -1030,8 +1034,7 @@ button.hobbies-ign-badge:focus-visible {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  /* Reserve the toolbar height so collapsing it cannot reveal the sky early. */
-  min-height: calc(var(--sky-start) + var(--scene-height) + 100lvh - 100svh);
+  min-height: var(--track-height);
   overflow: visible;
 }
 
@@ -1044,6 +1047,7 @@ button.hobbies-ign-badge:focus-visible {
   position: absolute;
   inset: auto 0 0;
   height: var(--scene-height);
+  opacity: 0;
   z-index: -1;
   pointer-events: none;
   background:
@@ -1163,7 +1167,8 @@ button.hobbies-ign-badge:focus-visible {
   align-items: center;
   justify-content: center;
   gap: clamp(0.85rem, 2.2svh, 1.6rem);
-  padding: clamp(2.5rem, 6vh, 4.5rem) var(--gutter-x) clamp(140px, 19vh, 190px);
+  /* Leave room for the sunset after the last word, even with the toolbar hidden. */
+  padding: clamp(2.5rem, 6vh, 4.5rem) var(--gutter-x) calc(clamp(140px, 19svh, 190px) + 100lvh - 100svh);
   text-align: center;
 }
 
@@ -1342,7 +1347,6 @@ html.dark .bottom-end-line.is-voice-2 {
   .bottom-end-poem {
     gap: clamp(0.85rem, 2.4svh, 1.5rem);
     padding-inline: 1.1rem;
-    padding-bottom: clamp(124px, 17svh, 164px);
   }
 
   .bottom-end-line {
@@ -1394,16 +1398,14 @@ html.dark .bottom-end-line.is-voice-2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bottom-ending {
+  .bottom-ending,
+  .bottom-end-track {
     min-height: 0;
+    transition-property: none;
   }
 
   .bottom-end-stage {
     position: static;
-  }
-
-  .bottom-end-track {
-    min-height: 0;
   }
 
   .bottom-end-poem,
