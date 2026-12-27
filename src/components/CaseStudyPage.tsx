@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react'
 import { projectsData, type ProjectItem } from '../content/projects'
 import { caseStudies, WIDE_BLOCKS, type CaseBlock } from '../content/caseStudies'
 import { CaseBlockView, FigureView } from './CaseBlocks'
-import { goHome, openProject, projectHref } from '../hooks/useRoute'
+import { SITE_TITLE, projectTitle } from '../content/meta'
+import { goHome, homeHref, openProject, projectHref } from '../hooks/useRoute'
 import { useGitHubStars } from '../hooks/useGitHubStars'
 import {
   CaseArrowIcon,
@@ -14,10 +15,6 @@ import {
   formatStars,
   getMarketplaceLabel,
 } from './ProjectsSection'
-
-// Whatever index.html ships as the title, so leaving a case study restores it.
-const SITE_TITLE = typeof document === 'undefined' ? 'Peter Shao' : document.title
-const CASE_TITLE_SUFFIX = 'Peter Shao'
 
 function BackIcon() {
   return (
@@ -52,9 +49,10 @@ function Stars({ project }: { project: ProjectItem }) {
 export function CaseBack() {
   return (
     <a
-      href="#"
+      href={homeHref}
       className="case-back"
       onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
         e.preventDefault()
         goHome()
       }}
@@ -99,7 +97,7 @@ export function CaseStudyPage({ slug }: { slug: string }) {
   }, [project.slug])
 
   useEffect(() => {
-    document.title = `${project.name} · ${CASE_TITLE_SUFFIX}`
+    document.title = projectTitle(project.name)
     headingRef.current?.focus({ preventScroll: true })
     return () => {
       document.title = SITE_TITLE

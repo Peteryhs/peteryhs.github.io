@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm test",
     "build": "tsc -b && vite build",
     "build:html": "tsc -b && node scripts/build-html.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs && vitest run",

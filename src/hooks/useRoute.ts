@@ -5,9 +5,10 @@ import { loadCaseStudy } from './caseStudyModule'
 import { clearProjectHover } from './projectHover'
 
 /**
- * Tiny hash router for project case studies (#/work/<slug>).
- * Hash URLs keep GitHub Pages happy (no 404 fallback needed) and every case
- * study stays shareable. Navigation runs through the View Transitions API
+ * Tiny router for project case studies (/work/<slug>).
+ * The build writes a real page for each one (scripts/projectPages.ts), so a
+ * shared link has its own preview. Old #/work/<slug> links still open, and the
+ * standalone file:// export, which has no paths, keeps using them. Navigation runs through the View Transitions API
  * when it's available, so the project card morphs into the page header.
  */
 export type Route = { name: 'home' } | { name: 'project'; slug: string }
@@ -15,20 +16,32 @@ export type Route = { name: 'home' } | { name: 'project'; slug: string }
 const HOME: Route = { name: 'home' }
 const HOME_SCROLL_KEY = 'peter_home_scroll'
 
-export const projectHref = (slug: string) => `#/work/${slug}`
+const BASE = import.meta.env.BASE_URL
+const usesHash = typeof window !== 'undefined' && window.location.protocol === 'file:'
 
-function parse(hash: string): Route {
-  const match = /^#\/work\/([\w-]+)\/?$/.exec(hash)
+export const homeHref = usesHash ? '#' : BASE
+export const projectHref = (slug: string) => (usesHash ? `#/work/${slug}` : `${BASE}work/${slug}`)
+
+function parse({ pathname, hash }: Location): Route {
+  const match = /^#\/work\/([\w-]+)\/?$/.exec(hash) ?? /\/work\/([\w-]+)(?:\.html)?\/?$/.exec(pathname)
   if (match && projectsData.some((p) => p.slug === match[1])) {
     return { name: 'project', slug: match[1] }
   }
   return HOME
 }
 
+/** Give old hash links their real address, and unknown projects the home one. */
+function tidyAddress(route: Route) {
+  const { pathname, search, hash } = window.location
+  const stale = hash.startsWith('#/work/') || (route.name === 'home' && pathname.startsWith(`${BASE}work/`))
+  if (usesHash || !stale) return
+  history.replaceState(history.state, '', (route.name === 'home' ? BASE : projectHref(route.slug)) + search)
+}
+
 const sameRoute = (a: Route, b: Route) =>
   a.name === b.name && (a.name === 'home' || a.slug === (b as { slug: string }).slug)
 
-let current: Route = typeof window === 'undefined' ? HOME : parse(window.location.hash)
+let current: Route = typeof window === 'undefined' ? HOME : parse(window.location)
 const listeners = new Set<() => void>()
 let pendingSource: HTMLElement | null = null
 
@@ -278,7 +291,10 @@ function transitionTo(next: Route): Promise<void> {
 export function navigate(route: Route, source?: HTMLElement | null): Promise<void> {
   if (sameRoute(route, current)) return Promise.resolve()
   pendingSource = source ?? null
-  const url = route.name === 'home' ? window.location.pathname + window.location.search : projectHref(route.slug)
+  const { pathname, search } = window.location
+  const url = usesHash
+    ? pathname + search + (route.name === 'home' ? '' : projectHref(route.slug))
+    : (route.name === 'home' ? BASE : projectHref(route.slug)) + search
   // depth = how many case-study entries sit above the home entry we came from.
   const prevDepth = (history.state as { depth?: number } | null)?.depth
   const depth =
@@ -307,7 +323,12 @@ export const goHome = () => {
 
 if (typeof window !== 'undefined') {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-  const sync = () => transitionTo(parse(window.location.hash))
+  tidyAddress(current)
+  const sync = () => {
+    const next = parse(window.location)
+    tidyAddress(next)
+    return transitionTo(next)
+  }
   window.addEventListener('popstate', sync)
   window.addEventListener('hashchange', sync)
 }

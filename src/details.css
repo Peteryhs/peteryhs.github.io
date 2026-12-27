@@ -53,6 +53,19 @@
   border-radius: 6px;
 }
 
+@media (pointer: coarse) {
+  .intro-sentence .tb {
+    min-height: 2.25rem;
+  }
+
+  /* A bigger target for the hand without moving the sentence around it. */
+  .wave-btn::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
+
 .wave-btn.is-clapping .intro-wave-hand {
   animation: waveClap 300ms var(--px-ease) both;
 }
@@ -516,6 +529,33 @@ button.hobbies-ign-badge:focus-visible {
 .hobbies-left-column,
 .folder-badges-dock {
   pointer-events: auto;
+}
+
+/* With no margin to spare, the Minecraft card makes room for its mountain. */
+@media (min-width: 861px) and (max-width: 1400px) {
+  .hobbies-mockup-frame {
+    --mountain-width: 340px; /* as tall as the card, so the peak clears the one above */
+    container-type: inline-size;
+  }
+
+  .hobbies-mountain-wrapper {
+    right: 0;
+    bottom: 0;
+    width: var(--mountain-width);
+  }
+
+  #hobbies-minecraft {
+    max-width: calc(100cqw - var(--mountain-width) - 1.5rem);
+  }
+
+  .hobbies-left-column {
+    pointer-events: none;
+  }
+
+  .hobbies-connected-gear-group,
+  #hobbies-minecraft {
+    pointer-events: auto;
+  }
 }
 
 .minecraft-mountain-block.is-mineable {

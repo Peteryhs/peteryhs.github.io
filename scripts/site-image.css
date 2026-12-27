@@ -1,0 +1,151 @@
+.og.bottom-ending {
+  --px: 3.75px;
+  --ground: calc(17 * var(--px));
+  --valley-height: calc(52 * var(--px));
+  --sun-size: calc(20 * var(--px));
+  --sun-base: calc(14 * var(--px));
+  position: relative;
+  isolation: isolate;
+  width: 1200px;
+  height: 630px;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(to top, var(--end-ground) var(--ground), #181613 0);
+  color: #f2eee8;
+}
+
+.og > *,
+.og-orbit {
+  position: absolute;
+}
+
+/* Reduced motion hides the ending on the site. Here it only holds things still. */
+.og .end-landscape {
+  display: block;
+  inset: 0 0 var(--ground);
+  height: auto;
+  opacity: 1;
+  /* The far half of the orbit sets with the sun. */
+  overflow: hidden;
+}
+
+.og .end-sky {
+  display: none;
+}
+
+.og-sky {
+  inset: 0;
+}
+
+.og header {
+  left: calc(20 * var(--px));
+  top: calc(18 * var(--px));
+}
+
+.og h2 {
+  /* The P has more room on its left than the C below it. */
+  margin: 0 0 0 calc(-1 * var(--px));
+  font-size: 80px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  /* Turns the 3px cells of the flowers into the art pixel of the scene. */
+  scale: 1.25;
+  transform-origin: 0 0;
+}
+
+.og header p {
+  margin: 34px 0 0;
+  font-size: 34px;
+  color: #d8d0c3;
+}
+
+.og-orbit {
+  width: calc(120 * var(--px));
+  left: 50%;
+  bottom: calc(var(--sun-base) + var(--sun-size) / 2);
+  translate: -50% 50%;
+}
+
+.og-flag {
+  width: calc(9 * var(--px));
+  left: calc(28 * var(--px));
+  bottom: calc(var(--ground) + 38 * var(--px));
+}
+
+/* The mountain is taller than the valley. */
+.og .end-valley {
+  bottom: 0;
+  overflow: visible;
+}
+
+.og-defs {
+  width: 0;
+  height: 0;
+}
+
+/* The mountain takes the cabin's spot, so it moves along the shore. */
+.og .end-cabin {
+  transform: translate(-31px, 3px);
+}
+
+.og-shade {
+  fill: color-mix(in srgb, var(--end-ground) 74%, #152a51);
+}
+
+.og-grass {
+  overflow: visible;
+  width: 100%;
+  left: 0;
+  bottom: 0;
+}
+
+.og-camera {
+  width: calc(48 * var(--px));
+  left: calc(36 * var(--px));
+  bottom: calc(5 * var(--px));
+}
+
+.og-goose {
+  width: calc(26 * var(--px));
+  height: calc(22 * var(--px));
+  left: calc(129 * var(--px));
+  bottom: calc(var(--ground) + 2 * var(--px));
+}
+
+.og-goose .footer-goose {
+  left: 0 !important;
+  bottom: 0;
+  padding: 0;
+  translate: none;
+}
+
+.og-goose .footer-goose-svg,
+.og-goose-light {
+  width: calc(26 * var(--px));
+  height: calc(22 * var(--px));
+}
+
+.og-goose-light {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/* Backlit colours. Its feet are under the water. */
+.og-goose .goose-L { display: none; }
+.og-goose .goose-K { fill: #30283d; }
+.og-goose :is(.goose-k, .goose-j) { fill: #4d4358; }
+.og-goose .goose-W { fill: #f0d9c4; }
+.og-goose .goose-B { fill: #7b5c5c; }
+.og-goose .goose-D { fill: #594458; }
+.og-goose .goose-F { fill: #a9807a; }
+.og-goose .goose-T { fill: #b48f85; }
+.og-goose .goose-t { fill: #7d6070; }
+
+.og-letter {
+  position: absolute;
+  width: calc(11 * var(--px));
+  left: calc(-9 * var(--px));
+  top: calc(4 * var(--px));
+}

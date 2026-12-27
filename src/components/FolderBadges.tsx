@@ -43,7 +43,7 @@ const FOLDERS_DATA: FolderItem[] = [
       {
         id: 'mc1',
         title: 'Hypixel Bedwars',
-        src: `${import.meta.env.BASE_URL}minecraft-hypixel.png`,
+        src: `${import.meta.env.BASE_URL}minecraft-hypixel.webp`,
         targetX: -160,
         targetY: -65,
         rotation: -6,
@@ -51,7 +51,7 @@ const FOLDERS_DATA: FolderItem[] = [
       {
         id: 'mc2',
         title: 'Prominence II',
-        src: `${import.meta.env.BASE_URL}minecraft-prominence.png`,
+        src: `${import.meta.env.BASE_URL}minecraft-prominence.webp`,
         targetX: -260,
         targetY: 30,
         rotation: 5,
@@ -59,7 +59,7 @@ const FOLDERS_DATA: FolderItem[] = [
       {
         id: 'mc3',
         title: 'Peterfat11 Skin',
-        src: `${import.meta.env.BASE_URL}minecraft-skin.png`,
+        src: `${import.meta.env.BASE_URL}minecraft-skin.webp`,
         targetX: -80,
         targetY: 85,
         rotation: -2,
@@ -74,7 +74,7 @@ const FOLDERS_DATA: FolderItem[] = [
       {
         id: 'g1',
         title: 'GEFA Information Brochure',
-        src: `${import.meta.env.BASE_URL}gefa-brochure.png`,
+        src: `${import.meta.env.BASE_URL}gefa-brochure.webp`,
         targetX: -160,
         targetY: -65,
         rotation: -6,
@@ -83,7 +83,7 @@ const FOLDERS_DATA: FolderItem[] = [
       {
         id: 'g2',
         title: 'GEFA Business Plan',
-        src: `${import.meta.env.BASE_URL}gefa-business-plan.png`,
+        src: `${import.meta.env.BASE_URL}gefa-business-plan.webp`,
         targetX: -260,
         targetY: 30,
         rotation: 5,
@@ -160,6 +160,8 @@ function SingleFolderBadge({
   onToggle: () => void
 }) {
   const [isHovered, setIsHovered] = useState(false)
+  // The peek pictures download the first time someone reaches for the folder.
+  const [wanted, setWanted] = useState(false)
   const [screenSize, setScreenSize] = useState<'mobile' | 'desktop' | 'large'>('desktop')
   const btnRef = useRef<HTMLButtonElement>(null)
   const [btnPos, setBtnPos] = useState<{ x: number; y: number } | null>(null)
@@ -229,6 +231,17 @@ function SingleFolderBadge({
     }
   }, [isOpen, onToggle])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      onToggle()
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [isOpen, onToggle])
+
   const getItemTarget = (item: (typeof folder.items)[0], index: number) => {
     if (screenSize === 'mobile') {
       const mobileOffsets = [
@@ -261,6 +274,8 @@ function SingleFolderBadge({
         ref={btnRef}
         type="button"
         className="folder-badge-btn"
+        onPointerEnter={() => setWanted(true)}
+        onFocus={() => setWanted(true)}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
@@ -310,7 +325,7 @@ function SingleFolderBadge({
                     damping: 22,
                   }}
                 >
-                  <img src={item.src} alt="" className="folder-peek-img" />
+                  {wanted && <img src={item.src} alt="" className="folder-peek-img" />}
                 </motion.div>
               )
             })}

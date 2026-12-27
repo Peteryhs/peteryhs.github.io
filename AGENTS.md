@@ -3,7 +3,8 @@
 ## Commands
 
 - `npm run dev` starts Vite on http://localhost:5173 (strict port).
-- `npm run build` runs `tsc -b` (strict) then `vite build`.
+- `npm run build` runs the tests (`prebuild`), then `tsc -b` (strict), then `vite build`.
+- `node --experimental-strip-types scripts/share-images.mjs` redraws the link preview pictures in `public/share/`. `site.png` is the homepage preview: `scripts/site-image.tsx` composes it from the site's own components, with one piece per section. Run it after changing a project's name, tagline or stats, or that pixel art. Set `CHROMIUM_PATH` to use an installed browser.
 - `npm test` runs the node tests (`tests/*.test.mjs`) and then vitest (`tests/*.test.tsx`, jsdom).
 
 ## Style
@@ -17,7 +18,7 @@
 
 ## Deploy
 
-GitHub Pages via `.github/workflows/deploy.yml` on push to `main`. The workflow only builds; it does not run tests.
+A push to `main` deploys twice: Cloudflare Workers Builds serves peteryhs.com, and `.github/workflows/deploy.yml` publishes the GitHub Pages copy. They run separately, so the tests are attached to `npm run build` rather than to the workflow.
 
 ## Experience section (`src/components/ExperienceSection.tsx`)
 
@@ -28,11 +29,15 @@ GitHub Pages via `.github/workflows/deploy.yml` on push to `main`. The workflow 
 - The Experience map (`src/components/experience-backdrops/`) is static and always on at 900px and wider. `geometry.ts` builds the contour chains once per width (marching squares, stitched, Chaikin-smoothed); the terrain never reacts to role state and role changes never rebuild or re-render it. It is three stacked canvases: `lines` (drawn in once over 2.4s, then never redrawn), `glow` (a warm copy of the lines, revealed around the focused peak by a CSS radial mask) and `glints` (the travelling lights, the only per-frame canvas, rAF only while on screen). Edge and text masks are CSS on `.experience-backdrop`. Canvas height is the host height plus 600px, so section height changes only reveal more map. Clicking a summit plants a flag (secret `summit`). `localStorage.setItem('expbg-debug', '1')` logs glint frame times.
 - Section titles use `HeadingGrowth` (`src/components/HeadingGrowth.tsx`, rules in `headingGrowthEngine.ts`): About Me = `flowers`, Experience = `current`, Projects = `water` (one Minecraft bucket pours a stream that splits into three scripted branches feeding the flow sources; hovering the bucket scoops it, draining the branches), Hobbies = `fireflies`, Contact = `xp` (collecting every orb finds the `levelup` secret). The engine is pure and node-tested; reduced motion shows a settled state (nothing for `current`). Every loop stops off screen, in a hidden tab and under `<main hidden>`.
 - "Get in touch" on the upcoming banner scrolls to `#contact` without touching the URL hash. Set `resumeUrl` in `src/content/site.ts` (PDF at `public/resume.pdf`) to show the Résumé row in Contact, the banner link and the palette entry.
+- Breakdowns live at `/work/<slug>`. `scripts/projectPages.ts` writes `work/<slug>.html` for each project at build time with its own title, description and preview picture. Old `#/work/<slug>` links are rewritten on arrival, and the standalone `file://` export keeps using them.
 - The case-study page is a separate chunk (`src/hooks/caseStudyModule.ts`). `openProject` waits for it before navigating so the view-transition morph still finds the page mounted; it is preloaded on idle and on hovering a Breakdown link.
 - Secrets live in `src/hooks/secrets.ts`; the footer count follows `SECRETS.length`. `gooseReward` dresses the footer goose: scarf at `SCARF_AT`, crown at `CROWN_AT` (everything except the three details that need a wide screen or mouse, so phones can earn it), royal honks and a gold gem for all of them. A new secret that phones cannot reach must raise `DESKTOP_ONLY`.
 
 ## Living details
 
+- The site controls float only above 1120px, where the margin beside the 58rem column has room. Below that they sit in the page.
+- From 861px to 1400px the Minecraft card narrows so the mountain beside it stays uncovered.
+- Folder pictures are WebP and load on hover, focus or open. Keep new ones at about 800px wide.
 - Looping CSS animations use `useOffscreenPause`, which pauses them out of view. Do the same for any new loop. `.bottom-bounce-wrapper` on the home page has `contain: layout paint`; without it every frame of the poem repaints the whole page. The poem code only measures while its section is within a screen of the viewport.
 
 - `src/hooks/waterlooWeather.ts` is the only weather fetch (Open-Meteo, cached 30 minutes). About, the goose, the Minecraft mountain and the ending all read `useWaterlooWeather()`. `snowy` is also true when snow is lying on the ground. `localStorage.setItem('weather-debug', 'snow')` (or `rain`, `fog`, `wind`, `clear`, `dusk`) previews a mood after a reload.
