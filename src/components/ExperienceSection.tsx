@@ -1085,9 +1085,11 @@ export function ExperienceSection({ items = experienceItems }: { items?: Experie
       const origin = compass.getBoundingClientRect()
       const target = panel.getBoundingClientRect()
       if (!origin.width || !origin.height) return // The rail is hidden on phones.
+      if (origin.bottom < -200 || origin.top > window.innerHeight + 200) return
       const dx = target.left + target.width / 2 - (origin.left + origin.width / 2)
       const dy = target.top + target.height / 2 - (origin.top + origin.height / 2)
-      setBearing((Math.atan2(dx, -dy) * 180) / Math.PI)
+      // Whole degrees, so most scroll frames change nothing and skip the render.
+      setBearing(Math.round((Math.atan2(dx, -dy) * 180) / Math.PI))
     }
     const scheduleAim = () => {
       if (frame === null) frame = requestAnimationFrame(aim)

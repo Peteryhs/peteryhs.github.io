@@ -3142,6 +3142,12 @@ html.dark .project-title-wordmark-img.is-dark-logo {
    Magic UI Animated Theme Toggler & View Transitions
    ========================================================================== */
 
+/* useOffscreenPause: looping details stop costing frames once scrolled away. */
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
+}
+
 .site-controls { display: contents; }
 
 .theme-toggle-floating-wrap {
@@ -3164,7 +3170,6 @@ html.dark .project-title-wordmark-img.is-dark-logo {
   color: var(--ink);
   box-shadow: var(--bento-shadow);
   cursor: pointer;
-  backdrop-filter: blur(12px);
   transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease, color 200ms ease;
 }
 
@@ -3172,6 +3177,7 @@ html.dark .project-title-wordmark-img.is-dark-logo {
   .theme-toggle-btn:hover {
     border-color: var(--ink);
     box-shadow: var(--bento-shadow-hover);
+    backdrop-filter: blur(12px);
     background: var(--hover);
   }
 }
@@ -5299,7 +5305,6 @@ html.dark .bottom-overscroll-gradient,
   box-shadow: var(--bento-shadow);
   font-family: var(--font-main);
   cursor: pointer;
-  backdrop-filter: blur(12px);
   transition: color 200ms ease, border-color 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -5567,7 +5572,6 @@ html.dark .cmdk-panel {
   font-size: 0.9rem;
   font-weight: 500;
   text-decoration: none;
-  backdrop-filter: blur(12px);
   transition: border-color 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 

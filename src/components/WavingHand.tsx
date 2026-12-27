@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { discover } from '../hooks/secrets'
+import { useOffscreenPause } from '../hooks/useOffscreenPause'
 
 const CHEERS = ['HIGH FIVE!', 'UP TOP!', 'NICE!', 'HEY!']
 
@@ -8,6 +9,8 @@ export function WavingHand() {
   const [clap, setClap] = useState<{ id: number; text: string } | null>(null)
   const count = useRef(0)
   const timer = useRef(0)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useOffscreenPause(buttonRef)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
@@ -21,6 +24,7 @@ export function WavingHand() {
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`wave-btn ${clap ? 'is-clapping' : ''}`.trim()}
       aria-label="Waving hand. Click to high-five."

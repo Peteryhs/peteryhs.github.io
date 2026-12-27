@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { AnimatePresence, useReducedMotion } from 'motion/react'
+import { useRef, useState } from 'react'
+import { photos } from '../content/photos'
+import { discover } from '../hooks/secrets'
+import { PolaroidPrint, type Print } from './PolaroidPrint'
 
 interface CameraDevice {
   id: string
@@ -543,6 +547,14 @@ export function MicrophoneCoiledWire({ className = '' }: { className?: string })
   )
 }
 
+const MAX_PRINTS = 3
+const PRINT_POSES = [
+  { driftX: -10, tilt: -5 },
+  { driftX: 24, tilt: 4 },
+  { driftX: -34, tilt: -2 },
+]
+let shots = 0
+
 // 6. Camera Gear Card Component
 export function CameraGearDock({
   className = '',
@@ -556,14 +568,45 @@ export function CameraGearDock({
   onClick?: () => void
 }) {
   const [activeDevice, setActiveDevice] = useState<string | null>(null)
+  const [prints, setPrints] = useState<Print[]>([])
+  const [flash, setFlash] = useState(0)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const shutterRef = useRef<HTMLButtonElement>(null)
+  const reduce = useReducedMotion() ?? false
+
+  // The Sony works: it flashes and prints the next photo. Old prints make room for new ones.
+  const takePhoto = () => {
+    const dock = dockRef.current?.getBoundingClientRect()
+    const camera = shutterRef.current?.querySelector('.gear-vector-box')?.getBoundingClientRect()
+    if (!dock || !camera) return
+    discover('shutter')
+    const shot = shots++
+    setFlash(shot + 1)
+    setPrints((list) => [
+      ...list.slice(1 - MAX_PRINTS),
+      {
+        id: shot,
+        photo: photos[shot % photos.length],
+        x: camera.left + camera.width / 2 - dock.left,
+        y: camera.bottom - dock.top,
+        ...PRINT_POSES[shot % PRINT_POSES.length],
+      },
+    ])
+  }
+
+  const putAway = (id: number, byKeyboard: boolean) => {
+    setPrints((list) => list.filter((print) => print.id !== id))
+    if (byKeyboard) shutterRef.current?.focus()
+  }
 
   return (
     <div
+      ref={dockRef}
       id={id || (!standalone ? 'hobbies-gear' : undefined)}
       className={`gear-dock-card ${className} ${standalone ? 'is-standalone is-clickable' : ''}`}
       onClick={(e) => {
         // If clicking background or not on a device button
-        if (standalone && onClick && (e.target as HTMLElement).closest('.gear-device-item') === null) {
+        if (standalone && onClick && (e.target as HTMLElement).closest('.gear-device-item, .polaroid') === null) {
           onClick()
         }
       }}
@@ -571,6 +614,27 @@ export function CameraGearDock({
       <div className="gear-devices-row">
         {GEAR_DEVICES.map((device) => {
           const isSelected = activeDevice === device.id
+          if (device.id === 'a5000') {
+            return (
+              <button
+                key={device.id}
+                ref={shutterRef}
+                type="button"
+                className="gear-device-item gear-shutter"
+                aria-label={`${device.label}. Click to take a photo.`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  takePhoto()
+                }}
+              >
+                <span className="gear-vector-box" title="Take a photo">
+                  <GearDeviceIcon id={device.id} className="device-icon" />
+                  {flash > 0 && <span key={flash} className="gear-flash" aria-hidden="true" />}
+                </span>
+                <span className="gear-device-label">{device.label}</span>
+              </button>
+            )
+          }
           return (
             <button
               key={device.id}
@@ -590,6 +654,19 @@ export function CameraGearDock({
           )
         })}
       </div>
+      <AnimatePresence>
+        {prints.map((print) => (
+          <PolaroidPrint
+            key={print.id}
+            print={print}
+            reduce={reduce}
+            onPutAway={(byKeyboard) => putAway(print.id, byKeyboard)}
+          />
+        ))}
+      </AnimatePresence>
+      <span className="sr-only" role="status" aria-live="polite">
+        {flash > 0 ? `Printed photo ${flash}` : ''}
+      </span>
     </div>
   )
 }

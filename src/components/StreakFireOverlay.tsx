@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOffscreenPause } from '../hooks/useOffscreenPause'
 
 export interface FlameOrigin {
   x: number
@@ -104,9 +105,12 @@ export function DuolingoVectorFlame({
   className = '',
 }: DuolingoVectorFlameProps) {
   const height = Math.round(size * 1.14)
+  const ref = useRef<SVGSVGElement>(null)
+  useOffscreenPause(ref)
 
   return (
     <svg
+      ref={ref}
       className={`qe-flame-svg qe-flame-${mode} ${className}`.trim()}
       width={size}
       height={height}

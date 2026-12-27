@@ -644,6 +644,185 @@ button.hobbies-ign-badge:focus-visible {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Hobbies: the Sony takes a photo and prints it                               */
+/* -------------------------------------------------------------------------- */
+
+.gear-shutter .gear-vector-box {
+  position: relative;
+}
+
+.gear-flash {
+  position: absolute;
+  inset: -34px;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(circle, #fffdf2 8%, rgb(255 238 178 / 0.75) 26%, transparent 66%);
+  opacity: 0;
+  animation: gearFlash 420ms ease-out;
+}
+
+@keyframes gearFlash {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+}
+
+.polaroid {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 148px;
+  height: 176px;
+  margin: 0 0 0 -74px;
+  padding: 8px 8px 0;
+  border: 0;
+  border-radius: 3px;
+  background: #f8f4ea;
+  color: #3b352c;
+  box-shadow: 0 1px 2px rgb(20 16 8 / 0.3), 0 12px 26px -8px rgb(20 16 8 / 0.5);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.polaroid:active {
+  cursor: grabbing;
+}
+
+.polaroid:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.polaroid-window {
+  flex: none;
+  width: 132px;
+  height: 126px;
+  overflow: hidden;
+  background: #2b2a26;
+}
+
+.polaroid-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: polaroidDevelop 2.2s 0.9s ease-out both;
+}
+
+@keyframes polaroidDevelop {
+  from {
+    opacity: 0;
+    filter: sepia(0.7) brightness(0.6);
+  }
+}
+
+.polaroid-caption {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-main);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Let a print be dragged out over whatever comes next. */
+.hobbies-mockup-frame:has(.polaroid) {
+  z-index: 1;
+}
+
+.intro .expanded-section:has(.polaroid) {
+  position: relative;
+  z-index: 5;
+  overflow: visible;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Weather: whatever is falling on Waterloo falls on the pixel scenes too      */
+/* -------------------------------------------------------------------------- */
+
+.minecraft-mountain-frame {
+  position: relative;
+}
+
+.weather-fall {
+  --fall-color: light-dark(#93adc7, #fff);
+  --fall-play: paused;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 82%, transparent);
+}
+
+.minecraft-mountain-frame .weather-fall {
+  inset: -18% 0 0;
+}
+
+/* Falls to either side of the verse, then across the whole valley below it. */
+.end-landscape .weather-fall {
+  --fall-color: #fff;
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 86%, transparent 97%),
+    linear-gradient(to right, black max(0px, 50% - 30rem), transparent max(4%, 50% - 21rem),
+      transparent min(96%, 50% + 21rem), black min(100%, 50% + 30rem)),
+    linear-gradient(to bottom, transparent 62%, black 76%);
+  mask-composite: intersect, add, add;
+}
+
+.weather-fall[data-active] {
+  --fall-play: running;
+}
+
+.weather-fall i {
+  --tile: 240px;
+  position: absolute;
+  inset: calc(var(--tile) * -1) 0 0;
+  background: var(--fall-color);
+  mask: var(--flakes) 0 0 / var(--tile) var(--tile);
+  animation: weatherFall 13s steps(80) infinite var(--fall-play);
+}
+
+.weather-fall.is-snow i {
+  --flakes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' shape-rendering='crispEdges'%3E%3Cpath d='M0 105h3v3h-3zM135 195h3v3h-3zM72 186h3v3h-3zM210 3h3v3h-3zM99 60h3v3h-3zM156 120h3v3h-3zM81 129h3v3h-3zM231 183h3v3h-3zM159 66h3v3h-3zM204 60h3v3h-3zM177 39h3v3h-3zM27 147h3v3h-3zM189 117h3v3h-3zM195 195h3v3h-3zM141 0h3v3h-3zM39 87h3v3h-3zM72 18h3v3h-3z'/%3E%3C/svg%3E");
+}
+
+.weather-fall.is-snow .weather-fall-far {
+  --tile: 170px;
+  animation-duration: 17s;
+  opacity: 0.5;
+}
+
+.weather-fall.is-rain {
+  --fall-color: light-dark(#5f8fc4, #8fb8e6);
+}
+
+.weather-fall.is-rain i {
+  --flakes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' shape-rendering='crispEdges'%3E%3Cpath d='M0 183h2v12h-2zM126 81h2v12h-2zM12 75h2v12h-2zM81 213h2v12h-2zM24 6h2v12h-2zM168 141h2v12h-2zM66 102h2v12h-2zM177 201h2v12h-2zM75 39h2v12h-2zM147 36h2v12h-2zM45 216h2v12h-2zM6 117h2v12h-2zM120 192h2v12h-2zM192 33h2v12h-2zM186 153h2v12h-2z'/%3E%3C/svg%3E");
+  animation-duration: 1.7s;
+  animation-timing-function: linear;
+  opacity: 0.75;
+}
+
+.weather-fall.is-rain .weather-fall-far {
+  --tile: 170px;
+  animation-duration: 2.1s;
+  opacity: 0.4;
+}
+
+@keyframes weatherFall {
+  to {
+    transform: translateY(var(--tile));
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Contact: what time it is for me, and a one-click copy                       */
 /* -------------------------------------------------------------------------- */
 
@@ -746,6 +925,10 @@ button.hobbies-ign-badge:focus-visible {
   transition: left 1100ms steps(11, end);
 }
 
+.footer-goose.is-thief {
+  transition: left 700ms steps(14, end);
+}
+
 .footer-goose:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -754,8 +937,89 @@ button.hobbies-ign-badge:focus-visible {
 
 .footer-goose-svg {
   display: block;
-  width: 28px;
-  height: 24px;
+  width: 52px;
+  height: 44px;
+  overflow: visible;
+}
+
+.is-thief .footer-goose-svg {
+  animation: gooseHonk 180ms steps(2, end) infinite;
+}
+
+.goose-loot {
+  fill: var(--ink);
+}
+
+.goose-scarf {
+  fill: light-dark(#c8453b, #d95f53);
+}
+
+.goose-scarf-stripe {
+  fill: #f6e3c4;
+}
+
+.goose-crown {
+  fill: light-dark(#e6ae2a, #f5c65c);
+}
+
+.goose-crown-band {
+  fill: light-dark(#b97f12, #c99335);
+}
+
+.goose-crown-gem {
+  fill: var(--px-gem);
+}
+
+.goose-snow {
+  fill: light-dark(#a9c4dc, #fff);
+}
+
+.goose-snow.is-shaken {
+  animation: gooseShake 360ms steps(4, end) forwards;
+}
+
+@keyframes gooseShake {
+  to {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+}
+
+.goose-umbrella-pole {
+  fill: light-dark(#6b5b48, #b3a58f);
+}
+
+.goose-umbrella-rib {
+  fill: light-dark(#bf8a10, #c99432);
+}
+
+.goose-umbrella-top {
+  fill: light-dark(#e2ab1f, #f0bf4e);
+}
+
+.goose-spark {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 3px;
+  height: 3px;
+  background: light-dark(#dca21a, #f5c65c);
+  animation: waveSpark 520ms steps(5, end) both;
+}
+
+.goose-spark-1 {
+  --sx: -26px;
+  --sy: -8px;
+}
+
+.goose-spark-2 {
+  --sx: 4px;
+  --sy: -22px;
+}
+
+.goose-spark-3 {
+  --sx: 28px;
+  --sy: -4px;
 }
 
 .footer-goose-svg[data-facing='right'] {
@@ -773,24 +1037,45 @@ button.hobbies-ign-badge:focus-visible {
 }
 
 .goose-K {
-  fill: light-dark(#23252b, #b3ad9f);
+  fill: light-dark(#26272c, #57524a);
 }
 
 .goose-k,
+.goose-j,
 .goose-L {
-  fill: light-dark(#3d4049, #8b8579);
+  fill: light-dark(#454751, #8b8579);
+}
+
+.is-honking .goose-j {
+  transform: translateY(1px);
 }
 
 .goose-W {
-  fill: light-dark(#ffffff, #fbfaf7);
+  fill: light-dark(#ece4d4, #fbfaf7);
+}
+
+.goose-E {
+  fill: #fff3d0;
 }
 
 .goose-B {
-  fill: light-dark(#8a7a66, #7d7060);
+  fill: light-dark(#8f7b63, #8d7c66);
+}
+
+.goose-D {
+  fill: light-dark(#6a5945, #665847);
+}
+
+.goose-F {
+  fill: light-dark(#bba88d, #b5a489);
 }
 
 .goose-T {
-  fill: light-dark(#c9bca6, #a59a86);
+  fill: light-dark(#d3c5ae, #c4b79f);
+}
+
+.goose-t {
+  fill: light-dark(#b3a389, #9a8d77);
 }
 
 .footer-goose-honk {
@@ -804,6 +1089,14 @@ button.hobbies-ign-badge:focus-visible {
   color: var(--ink);
   pointer-events: none;
   animation: gooseHonkText 700ms var(--px-ease) both;
+}
+
+.footer-goose-honk[data-over='crown'] {
+  bottom: calc(100% + 2px);
+}
+
+.footer-goose-honk[data-over='umbrella'] {
+  bottom: calc(100% + 18px);
 }
 
 @keyframes gooseHonkText {
@@ -882,6 +1175,10 @@ button.hobbies-ign-badge:focus-visible {
   fill: var(--px-gem);
 }
 
+.secrets-chip[data-complete='true'] {
+  --px-gem: light-dark(#dca21a, #f5c65c);
+}
+
 .px-gem-shine {
   fill: #fff;
   opacity: 0.75;
@@ -926,6 +1223,15 @@ button.hobbies-ign-badge:focus-visible {
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+.secrets-reward {
+  margin: -0.25rem 0 0.65rem;
+  font-family: var(--font-main);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted);
+  text-wrap: pretty;
 }
 
 .secrets-list {
@@ -1000,6 +1306,8 @@ button.hobbies-ign-badge:focus-visible {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  /* The lower half of the glow is taller than the footer on a phone. */
+  overflow-y: clip;
 }
 
 .bottom-ending.is-yellow {
@@ -1012,17 +1320,19 @@ button.hobbies-ign-badge:focus-visible {
   padding-bottom: 0;
 }
 
-.bottom-bounce-wrapper .longform-section {
-  scroll-margin-top: calc(2rem + var(--end-offset, 0px));
-}
-
 .bottom-end-stage {
   position: sticky;
   z-index: 2;
 }
 
+/* The pinned page moves by fractions of a pixel. Isolating it lets the browser
+   reuse what it has painted instead of drawing the whole home page each frame. */
+.bottom-end-stage > .bottom-bounce-wrapper {
+  contain: layout paint;
+}
+
 .bottom-end-stage > .longform-content {
-  padding-top: 0;
+  padding-block: 0;
 }
 
 .bottom-end-track {
@@ -1035,7 +1345,8 @@ button.hobbies-ign-badge:focus-visible {
   flex: 1 0 auto;
   flex-direction: column;
   min-height: var(--track-height);
-  overflow: visible;
+  /* The glow grows wider than a phone screen. */
+  overflow-x: clip;
 }
 
 .end-landscape {
@@ -1091,6 +1402,23 @@ button.hobbies-ign-badge:focus-visible {
 
 .end-cabin {
   color: color-mix(in srgb, var(--end-near) 62%, #211632);
+}
+
+.end-window {
+  fill: #fff3ae;
+}
+
+.end-cabin[data-peter='asleep'] .end-window,
+.end-window.is-out {
+  fill: color-mix(in srgb, var(--end-near) 45%, #211632);
+}
+
+.end-snow {
+  fill: light-dark(#fff, #e9eefb);
+}
+
+.end-landscape:is([data-mood='rain'], [data-mood='snow'], [data-mood='fog']) .end-sky {
+  opacity: 0.3;
 }
 
 /* The final gap spans the longest row so each crest has at most two
@@ -1161,14 +1489,14 @@ button.hobbies-ign-badge:focus-visible {
 }
 
 .bottom-end-poem {
-  min-height: max(64svh, 100svh - var(--footer-height, 32svh));
+  /* Fills the screen with the footer even when the mobile toolbar is hidden. */
+  min-height: max(64svh, 100lvh - var(--footer-height, 32svh));
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: clamp(0.85rem, 2.2svh, 1.6rem);
   /* Leave room for the sunset after the last word, even with the toolbar hidden. */
-  padding: clamp(2.5rem, 6vh, 4.5rem) var(--gutter-x) calc(clamp(140px, 19svh, 190px) + 100lvh - 100svh);
+  padding: clamp(2.75rem, 8svh, 5rem) var(--gutter-x) calc(clamp(140px, 19svh, 190px) + 100lvh - 100svh);
   text-align: center;
 }
 
@@ -1227,19 +1555,21 @@ html.dark .bottom-end-line.is-voice-2 {
 }
 
 .bottom-end-glow {
+  --glow-reach: clamp(135px, 23svh, 215px);
   position: sticky;
   flex: none;
-  z-index: 3;
+  /* Behind the verse, so words condense out of the light and stay crisp. */
+  z-index: 1;
   bottom: 0;
-  height: 180px;
+  height: calc(2 * var(--glow-reach));
   margin-top: auto;
   translate: 0 50%;
   opacity: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 46% 5% at center, #fffde4 2%, #ffe695a6 36%, transparent),
-    radial-gradient(ellipse 39% 31% at center, #fff6c2, #ffda798c 36%, transparent),
-    radial-gradient(ellipse 50% 49% at center, #ffc445a6, #ffcf6f33 54%, transparent);
+    radial-gradient(ellipse 44% 3% at center, #fffde4 2%, #ffe695a6 36%, transparent),
+    radial-gradient(ellipse 40% 24% at center, #fff2b4, #ffd976a6 34%, #ffc44538 68%, transparent),
+    radial-gradient(ellipse 50% 50% at center, #ffc44580, #ffc4574d 38%, #ffcf6f1a 70%, transparent);
 }
 
 .bottom-mega-footer {
@@ -1427,6 +1757,9 @@ html.dark .bottom-end-line.is-voice-2 {
   }
 
   .wave-spark,
+  .goose-spark,
+  .gear-flash,
+  .weather-fall,
   .mine-bit,
   .minecraft-mountain-glint {
     display: none;
@@ -1436,6 +1769,8 @@ html.dark .bottom-end-line.is-voice-2 {
   .minecraft-mountain-block.is-breaking,
   .minecraft-mountain-block.is-regrown,
   .contact-clock-colon,
+  .polaroid-img,
+  .goose-snow.is-shaken,
   .footer-goose-svg.is-honking,
   .secrets-panel {
     animation: none;

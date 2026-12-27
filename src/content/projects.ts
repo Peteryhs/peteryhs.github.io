@@ -48,14 +48,15 @@ export const projectsData: ProjectItem[] = [
     description:
       'A teammate and I rebuilt the Pangram detector using public data. I prepared the data and trained DeBERTa-v3-large for three epochs in about 90 minutes on one H100. I measured ROC-AUC on 4,000 held-out essays and on RAID essays before and after adversarial edits.',
     stats: {
-      'Held-out essays': `${detectorAuc.essays}%`,
-      'Clean RAID': `${detectorAuc.clean}%`,
-      'Attacked RAID': `${detectorAuc.attacked.toFixed(1)}%`,
+      'ROC-AUC, held-out essays': `${detectorAuc.essays}%`,
+      'ROC-AUC, clean RAID': `${detectorAuc.clean}%`,
+      'ROC-AUC, attacked RAID': `${detectorAuc.attacked.toFixed(1)}%`,
     },
     statNotes: {
-      'Held-out essays': 'ROC-AUC on 2,000 human essays and 2,000 AI essays',
-      'Clean RAID': 'ROC-AUC on unmodified essays from generators absent from training',
-      'Attacked RAID': 'ROC-AUC after adversarial edits to the RAID essays',
+      'ROC-AUC, held-out essays':
+        'How often it scores an AI essay above a human one. Accuracy on these 4,000 essays was 85.4%.',
+      'ROC-AUC, clean RAID': 'Unmodified essays from generators absent from training. Accuracy was 84.1%.',
+      'ROC-AUC, attacked RAID': 'The RAID essays after adversarial edits. Accuracy was 76.4%.',
     },
     notes:
       'At 80% recall, adversarial edits pushed the false positive rate from 12% to 27%.',

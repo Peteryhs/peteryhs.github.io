@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
+import { photos } from '../content/photos'
 
 interface FolderItem {
   id: string
@@ -20,37 +21,18 @@ interface FolderItem {
   }[]
 }
 
+const PHOTO_SPOTS = [
+  { targetX: -160, targetY: -55, rotation: -7 },
+  { targetX: -260, targetY: 45, rotation: 5 },
+  { targetX: -80, targetY: 95, rotation: -4 },
+]
+
 const FOLDERS_DATA: FolderItem[] = [
   {
     id: 'photos',
     title: 'Photos',
     label: 'Photos',
-    items: [
-      {
-        id: 'p1',
-        title: 'The Bund Waterfront',
-        src: `${import.meta.env.BASE_URL}photos-bund.jpg`,
-        targetX: -160,
-        targetY: -55,
-        rotation: -7,
-      },
-      {
-        id: 'p2',
-        title: 'Forbidden City Overlook',
-        src: `${import.meta.env.BASE_URL}photos-palace.jpg`,
-        targetX: -260,
-        targetY: 45,
-        rotation: 5,
-      },
-      {
-        id: 'p3',
-        title: 'Urban Dawn & Mountains',
-        src: `${import.meta.env.BASE_URL}photos-cityscape.png`,
-        targetX: -80,
-        targetY: 95,
-        rotation: -4,
-      },
-    ],
+    items: photos.slice(0, PHOTO_SPOTS.length).map((photo, i) => ({ ...photo, ...PHOTO_SPOTS[i] })),
   },
   {
     id: 'minecraft',

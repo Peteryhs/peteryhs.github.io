@@ -1,23 +1,64 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { footerParallax, horizonGlow, lineRiseProgress, pageRise, springReturn, WORD_SCROLL_PX, wordEmergence, wordFade } from '../src/components/endPoemEngine.ts'
+import { fallStep, footerParallax, horizonGlow, lineRiseProgress, pageRise, pullDistance, pullStart, pullView, springReturn, WORD_SCROLL_PX, wordEmergence, wordFade } from '../src/components/endPoemEngine.ts'
 import { END_POEM_LINES } from '../src/content/endPoem.ts'
 
-test('each word gets a full scroll interval, including across line breaks', () => {
+test('words arrive in one overlapping wave that ends exactly on the last word', () => {
   const count = END_POEM_LINES.flatMap(line => line.text.split(' ')).length
   const firstTop = 101.5
   const progress = distance => lineRiseProgress(distance, firstTop)
-  assert.ok(WORD_SCROLL_PX >= 100)
+  const fades = p => Array.from({ length: count }, (_, i) => wordFade(p, i, count))
   assert.equal(progress(0), 0)
-  for (let i = 0; i < count; i++) {
-    const start = firstTop + i * WORD_SCROLL_PX
-    assert.equal(wordFade(progress(start), i), 0)
-    assert.equal(wordFade(progress(start + WORD_SCROLL_PX), i), 1)
-    const halfway = progress(start + WORD_SCROLL_PX / 2)
-    for (let j = 0; j < count; j++) {
-      assert.equal(wordFade(halfway, j), j < i ? 1 : j === i ? 0.5 : 0)
+  assert.ok(fades(0).every(p => p === 0))
+  assert.ok(wordFade(0.01, 0, count) > 0)
+  assert.ok(wordFade(count - 0.01, count - 1, count) < 1)
+  assert.ok(fades(count).every(p => p === 1))
+  for (let step = 0; step <= count * 10; step++) {
+    const now = fades(step / 10)
+    assert.ok(now.every((p, i) => i === 0 || p <= now[i - 1]))
+    assert.ok(now.filter(p => p > 0 && p < 1).length <= 3)
+  }
+})
+
+const layouts = [
+  { lead: 136, rise: 244, total: 2112, light: 414, viewport: 900, coarse: false },
+  { lead: 157, rise: 266, total: 2112, light: 388, viewport: 844, coarse: true },
+  { lead: 130, rise: 192, total: 2112, light: 270, viewport: 390, coarse: true },
+]
+
+test('a pull lifts the page to the first word, then reveals, and stays pinned throughout', () => {
+  for (const layout of layouts) {
+    const distance = pullDistance(layout)
+    assert.deepEqual(pullView(0, layout), { position: -layout.lead, lift: -layout.lead })
+    assert.deepEqual(pullView(1, layout), { position: layout.total, lift: layout.rise })
+    assert.ok(Math.abs(pullView(pullStart(layout), layout).position) < 1e-9)
+    let previous = -1
+    for (let i = 0; i <= 200; i++) {
+      const { lift } = pullView(i / 200, layout)
+      // How far the pinned page sits below its place in flow.
+      const offset = (i / 200) * distance - layout.lead - lift
+      assert.ok(offset > previous && offset <= distance - layout.lead - layout.rise + 1e-9)
+      previous = offset
     }
   }
+})
+
+test('a released poem gathers pace, lands softly and never overshoots', () => {
+  for (const [from, target] of [[0.95, 0], [0.4, 0], [0.05, 0], [0.9, 1]]) {
+    let state = { pulled: from, velocity: 0 }
+    let ms = 0
+    let last = Math.abs(from - target)
+    while (state.pulled !== target && ms < 4000) {
+      ms += 16
+      state = fallStep(state, target, ms, 16)
+      const left = Math.abs(state.pulled - target)
+      assert.ok(left <= last && left - last > -0.02)
+      if (ms === 160) assert.ok(Math.abs(state.pulled - from) < 0.03)
+      last = left
+    }
+    assert.ok(ms < 3500, `${from} took ${ms}ms`)
+  }
+  assert.ok(fallStep({ pulled: 0.3, velocity: 2 }, 0, 0, 16).pulled > 0.3)
 })
 
 test('the page rises uniformly across all words and releases without a jump', () => {
@@ -34,27 +75,26 @@ test('the page rises uniformly across all words and releases without a jump', ()
   }
 })
 
-test('the edge light narrows to the sun and dissolves over one sun diameter', () => {
-  for (const [depth, size, width] of [[410, 72, 1440], [618, 38, 390]]) {
-    const sample = (y) => horizonGlow(y, depth, size, width)
-    assert.deepEqual(sample(0), { scaleX: 1, scaleY: 1, opacity: 0 })
-    assert.equal(sample(100).opacity, 1)
+test('the edge light only ever grows, then hands over to the sunset', () => {
+  for (const [start, end, sun, line] of [[170, 2280, 2480, 0.27], [165, 2275, 2310, 0.76]]) {
+    const sample = y => horizonGlow(y, start, end, sun, line)
+    assert.equal(sample(0).opacity, 0)
+    assert.ok(sample(0).scaleX < 0.2 && sample(0).scaleY < 0.2)
     let previous = sample(0)
-    for (let y = 1; y <= depth; y++) {
+    for (let y = 1; y <= end; y++) {
       const current = sample(y)
-      assert.ok(current.scaleX < previous.scaleX && current.scaleY < previous.scaleY)
+      assert.ok(current.scaleX > previous.scaleX && current.scaleY > previous.scaleY)
       previous = current
     }
-    assert.ok(Math.abs(sample(depth).scaleX * width - 3 * size) < 0.001)
-    assert.equal(sample(depth - size / 2).opacity, 1)
-    assert.equal(sample(depth).opacity, 0.5)
-    assert.equal(sample(depth + size / 2).opacity, 0)
-    assert.equal(sample(depth + size).scaleX, sample(depth).scaleX)
+    assert.ok(sample(start).scaleX >= 1.5 * line)
+    assert.ok(sample(end).scaleX >= 1.04 && Math.abs(sample(end).scaleY - 1) < 1e-9)
+    assert.equal(sample(end).opacity, 1)
+    assert.equal(sample(Math.max(sun, end + 64)).opacity, 0)
   }
 })
 
 test('word light appears early, rises and resolves into crisp ink', () => {
-  assert.deepEqual(wordEmergence(0), { opacity: 0, blurPx: 4, glowStrength: 0, risePx: 10 })
+  assert.deepEqual(wordEmergence(0), { opacity: 0, blurPx: 4, glowStrength: 0, risePx: 30 })
   assert.deepEqual(wordEmergence(1), { opacity: 1, blurPx: 0, glowStrength: 0, risePx: 0 })
   const early = wordEmergence(0.2)
   assert.ok(early.opacity > 0 && early.glowStrength > 0.5)

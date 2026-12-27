@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isCursorStolen, onCursorHeist } from '../hooks/cursorHeist'
 
 const FINE_POINTER = '(hover: hover) and (pointer: fine)'
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
@@ -23,6 +24,7 @@ const FRAME_RADIUS = {
 } as const
 type FrameKind = keyof typeof FRAME_RADIUS
 const CORNERS = ['tl', 'tr', 'bl', 'br'] as const
+const HOMING_MS = 700
 const BIN_PAD = 10
 const SYS_PAD = 12
 const SYS_OUTSET = 0.65
@@ -196,6 +198,7 @@ function Cursor() {
     let frame = 0
     let lastTime = 0
     let visible = false
+    let homingUntil = 0
     let lastBinKey = ''
     let lastSysKey = ''
     let lastX = NaN
@@ -257,8 +260,10 @@ function Cursor() {
       const next = resolved
       mode = next.mode
       applyTarget(next.el)
-      setVisible(pointer.seen && !next.field)
-      root.classList.toggle('mc-on', pointer.seen && !next.field)
+      // While the goose has the dot, the system cursor takes over.
+      const shown = pointer.seen && !next.field && !isCursorStolen()
+      setVisible(shown)
+      root.classList.toggle('mc-on', shown)
 
       let base: Box
       let driftSettled = true
@@ -337,7 +342,7 @@ function Cursor() {
         needsJump = false
         settled = true
       } else {
-        const omega = mode === 'lock' ? 52 : 110
+        const omega = time < homingUntil ? 11 : mode === 'lock' ? 52 : 110
         for (const k of CHANNELS) {
           const [v, s] = spring(cur[k], vel[k], base[k], k === 'r' ? 40 : omega, dt)
           cur[k] = v
@@ -508,6 +513,19 @@ function Cursor() {
       if (document.hidden) leave()
     }
 
+    const offHeist = onCursorHeist((from) => {
+      if (from) {
+        cur.x = from.x - DOT / 2
+        cur.y = from.y - DOT / 2
+        cur.w = cur.h = DOT
+        cur.r = DOT / 2
+        vel.x = vel.y = vel.w = vel.h = vel.r = 0
+        homingUntil = performance.now() + HOMING_MS
+      }
+      needsResolve = true
+      if (pointer.inside) wake()
+    })
+
     window.addEventListener('pointermove', onMove, { passive: true })
     window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('pointerup', onUp, { passive: true })
@@ -527,6 +545,7 @@ function Cursor() {
 
     return () => {
       leave()
+      offHeist()
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointerup', onUp)

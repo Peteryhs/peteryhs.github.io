@@ -1,5 +1,8 @@
 import { type FC, useEffect, useRef, useState } from 'react'
 import { discover } from '../hooks/secrets'
+import { useOffscreenPause } from '../hooks/useOffscreenPause'
+import { useWaterlooWeather } from '../hooks/waterlooWeather'
+import { WeatherFall } from './WeatherFall'
 
 const BLOCK_SIZE = 18
 const BREAK_MS = 170
@@ -109,6 +112,7 @@ function getBlockTone(column: number, level: number, height: number): string {
 
 export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }) => {
   const GROUND_Y = 198 // row 11
+  const { mood, snowy } = useWaterlooWeather()
 
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [breaking, setBreaking] = useState<ReadonlySet<string>>(new Set())
@@ -117,6 +121,8 @@ export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }
   const [drops, setDrops] = useState<Drop[]>([])
   const timers = useRef<number[]>([])
   const dropId = useRef(0)
+  const frameRef = useRef<HTMLDivElement>(null)
+  useOffscreenPause(frameRef)
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), [])
 
@@ -190,6 +196,7 @@ export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }
 
   return (
     <div
+      ref={frameRef}
       className={`minecraft-mountain-frame ${className}`}
       role="img"
       aria-label="Pixel-art Minecraft mountain with snow peaks, stone cliffs, and a lava pool"
@@ -208,7 +215,7 @@ export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }
           {baseFoundationBlocks.map((block) => (
             <rect
               key={`base-${block.x}-${block.y}`}
-              className={`minecraft-mountain-block minecraft-mountain-${block.tone}`}
+              className={`minecraft-mountain-block minecraft-mountain-${snowy && block.tone === 'grass-top' ? 'snow' : block.tone}`}
               x={block.x}
               y={block.y}
               width={BLOCK_SIZE}
@@ -235,7 +242,8 @@ export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }
         <g className="minecraft-mountain-terrain-blocks">
           {mountainBlocks.map((block) => {
             if (gone.has(block.key)) return null
-            const tone = block.key === DIAMOND_BLOCK && diamondShown ? 'diamond-ore' : block.tone
+            const face = snowy && block.tone === 'grass-top' ? 'snow' : block.tone
+            const tone = block.key === DIAMOND_BLOCK && diamondShown ? 'diamond-ore' : face
             return (
               <rect
                 key={`mountain-${block.key}`}
@@ -317,6 +325,7 @@ export const MinecraftMountain: FC<{ className?: string }> = ({ className = '' }
           ))}
         </g>
       </svg>
+      <WeatherFall mood={mood} />
     </div>
   )
 }

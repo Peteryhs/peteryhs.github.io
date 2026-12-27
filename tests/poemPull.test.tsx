@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BottomBounceEffect } from '../src/components/BottomBounceEffect'
-import { WORD_SCROLL_PX } from '../src/components/endPoemEngine'
+import { pullDistance, pullStart } from '../src/components/endPoemEngine'
 import { hasFound, resetSecrets } from '../src/hooks/secrets'
 
 let sectionTop = 1000
@@ -11,6 +11,11 @@ const rise = 240
 const revealTop = viewport - readingHeight
 const copyrightBottom = 160
 const sunCenter = 4600
+const WORDS = 33
+const layout = { lead: readingHeight - copyrightBottom, rise, total: WORDS * 64, light: 0, viewport, coarse: false }
+/** Section top once this share of the poem has been pulled open. */
+const atPull = (pulled: number) => revealTop + layout.lead - pulled * pullDistance(layout)
+const atWord = (word: number) => atPull(pullStart(layout) + (1 - pullStart(layout)) * word / WORDS)
 const originalHeight = window.innerHeight
 const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 800, width: 800, x: 0, y: top, toJSON: () => ({}) })
 const originalRect = HTMLElement.prototype.getBoundingClientRect
@@ -47,6 +52,7 @@ describe('native End Poem', () => {
   afterEach(() => {
     HTMLElement.prototype.getBoundingClientRect = originalRect
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight })
+    layout.coarse = false
     vi.restoreAllMocks()
     vi.useRealTimers()
   })
@@ -60,10 +66,15 @@ describe('native End Poem', () => {
     const observe = vi.fn()
     const disconnect = vi.fn()
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-    let intersect: (entries: { isIntersecting: boolean }[]) => void
+    type Callback = (entries: { isIntersecting: boolean }[]) => void
+    let intersect: Callback
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback: typeof intersect) { intersect = callback }
-      observe = observe
+      callback: Callback
+      constructor(callback: Callback) { this.callback = callback }
+      observe(target: Element) {
+        observe(target)
+        if (target.classList.contains('end-valley')) intersect = this.callback
+      }
       disconnect = disconnect
     })
     try {
@@ -83,6 +94,30 @@ describe('native End Poem', () => {
       expect(scene).not.toHaveAttribute('data-active')
       unmount()
       expect(disconnect).toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('leaves the poem alone until the reader is near it', () => {
+    let near: (entries: { isIntersecting: boolean }[]) => void
+    vi.stubGlobal('IntersectionObserver', class {
+      callback: typeof near
+      constructor(callback: typeof near) { this.callback = callback }
+      observe(target: Element) { if (target.classList.contains('bottom-end-poem')) near = this.callback }
+      disconnect() {}
+    })
+    try {
+      const { container } = mount()
+      const first = container.querySelector<HTMLElement>('.bottom-end-word')!
+      act(() => near([{ isIntersecting: false }]))
+      const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      scrollToSection(5000)
+      expect(measure).not.toHaveBeenCalled()
+      // Jumping straight there still draws the right words.
+      sectionTop = atWord(3)
+      act(() => near([{ isIntersecting: true }]))
+      expect(first.style.opacity).toBe('1')
     } finally {
       vi.unstubAllGlobals()
     }
@@ -110,8 +145,8 @@ describe('native End Poem', () => {
   it('hides the first word immediately when reversing past the start', () => {
     const { container } = mount()
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
-    scrollToSection(revealTop - 70)
-    sectionTop = revealTop - 120
+    scrollToSection(atWord(1))
+    sectionTop = atWord(2)
     fireEvent.scroll(window)
     act(() => { vi.advanceTimersByTime(32) })
     sectionTop = revealTop + 10
@@ -124,11 +159,11 @@ describe('native End Poem', () => {
     const { container } = mount()
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
     const rise = () => parseFloat(first.style.translate.split(' ')[1] || '0')
-    sectionTop = revealTop - 20
+    sectionTop = atWord(0.4)
     fireEvent.scroll(window)
     act(() => { vi.advanceTimersByTime(32) })
     const before = rise()
-    sectionTop = revealTop - 19
+    sectionTop = atWord(0.4) + 1
     fireEvent.scroll(window)
     expect(rise()).toBeGreaterThan(before)
     const held = first.style.cssText
@@ -138,7 +173,7 @@ describe('native End Poem', () => {
 
   it('holds the revealed words when scrolling stops and reverses with the page', () => {
     const { container } = mount()
-    scrollToSection(revealTop - WORD_SCROLL_PX)
+    scrollToSection(atWord(2))
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
     expect(first.style.opacity).toBe('1')
     expect(hasFound('bounce')).toBe(true)
@@ -152,12 +187,13 @@ describe('native End Poem', () => {
   it('returns to the same partially glowing words after small or large scroll steps', () => {
     const { container } = mount()
     const painting = () => Array.from(container.querySelectorAll<HTMLElement>('.bottom-end-word'), (word) => word.style.cssText)
-    scrollToSection(revealTop - 155)
+    scrollToSection(atWord(2.4))
     const partial = painting()
     expect(partial.some((style) => style.includes('--word-heat'))).toBe(true)
     expect(hasFound('endpoem')).toBe(false)
-    scrollToSection(revealTop - 10)
-    for (let px = 15; px <= 155; px += 5) scrollToSection(revealTop - px)
+    scrollToSection(atWord(0.2))
+    for (let word = 0.3; word < 2.35; word += 0.1) scrollToSection(atWord(word))
+    scrollToSection(atWord(2.4))
     expect(painting()).toEqual(partial)
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -167,6 +203,7 @@ describe('native End Poem', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
       ...media(query), matches: query === `(pointer: ${pointer})`,
     }))
+    layout.coarse = pointer === 'coarse'
     const scrollBy = vi.spyOn(window, 'scrollBy')
     const scrollTo = vi.spyOn(window, 'scrollTo')
     const { container } = mount()
@@ -175,9 +212,9 @@ describe('native End Poem', () => {
     const sky = container.querySelector<HTMLElement>('.end-landscape')!
     const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-word')]
     const appearance = () => words.map(word => word.style.cssText)
-    scrollToSection(revealTop)
+    scrollToSection(atWord(0))
     expect(hasFound('bounce')).toBe(false)
-    scrollToSection(revealTop - 3.5 * WORD_SCROLL_PX)
+    scrollToSection(atWord(3.5))
     const partial = appearance()
     const partialTop = parseFloat(stage.style.top)
     expect(partialTop).toBeCloseTo(revealTop - 3.5 / words.length * rise)
@@ -191,18 +228,18 @@ describe('native End Poem', () => {
     act(() => { vi.advanceTimersByTime(1000) })
     expect(appearance()).toEqual(partial)
     expect(vi.getTimerCount()).toBe(0)
-    scrollToSection(revealTop - words.length * WORD_SCROLL_PX + 1)
+    scrollToSection(atWord(WORDS) + 1)
     expect(hasFound('endpoem')).toBe(false)
-    scrollToSection(revealTop - words.length * WORD_SCROLL_PX)
+    scrollToSection(atWord(WORDS) - 0.01)
     expect(hasFound('endpoem')).toBe(true)
-    expect(parseFloat(stage.style.top)).toBe(revealTop - rise)
-    expect(sky.style.opacity).toBe('0')
-    scrollToSection(revealTop - (words.length + 1) * WORD_SCROLL_PX)
+    expect(parseFloat(stage.style.top)).toBeCloseTo(revealTop - rise)
+    expect(Number(sky.style.opacity)).toBeCloseTo(0)
+    scrollToSection(atWord(WORDS) - 64)
     expect(sky.style.opacity).toBe('1')
     expect(words.every(word => word.style.opacity === '1')).toBe(true)
     expect(wrapper.style.translate).toBe('')
     expect(wrapper.style.transform).toBe('')
-    scrollToSection(revealTop - 3.5 * WORD_SCROLL_PX)
+    scrollToSection(atWord(3.5))
     fireEvent.resize(window)
     expect(appearance()).toEqual(partial)
     expect(parseFloat(stage.style.top)).toBe(partialTop)
@@ -216,7 +253,7 @@ describe('native End Poem', () => {
     const scene = container.querySelector<HTMLElement>('.bottom-ending')!
     scene.style.minHeight = `${viewport}px`
     const first = container.querySelector<HTMLElement>('.bottom-end-word')!
-    scrollToSection(revealTop - WORD_SCROLL_PX / 2)
+    scrollToSection(atWord(0.5))
     const partial = first.style.cssText
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewport + 60 })
     fireEvent.resize(window)
@@ -239,21 +276,20 @@ describe('native End Poem', () => {
     expect(footer).toHaveFocus()
   })
 
-  it('returns to the same glow width when scrolling back out of the sunset', () => {
+  it('grows the glow with the poem and returns to the same size in reverse', () => {
     const { container } = mount()
     const glow = container.querySelector<HTMLElement>('.bottom-end-glow')!
-    scrollToSection(500)
-    const wide = glow.style.transform
-    scrollToSection(250)
-    const narrow = glow.style.transform
-    expect(narrow).not.toBe(wide)
-    scrollToSection(viewport - sunCenter)
-    expect(glow.style.opacity).toBe('0.5')
-    scrollToSection(250)
-    expect(glow.style.transform).toBe(narrow)
+    const scaleX = () => parseFloat(glow.style.transform.slice(6))
+    scrollToSection(600)
+    const small = glow.style.transform
+    const smallScale = scaleX()
+    scrollToSection(-500)
+    expect(scaleX()).toBeGreaterThan(smallScale)
     expect(glow.style.opacity).toBe('1')
-    scrollToSection(500)
-    expect(glow.style.transform).toBe(wide)
+    scrollToSection(viewport - sunCenter)
+    expect(glow.style.opacity).toBe('0')
+    scrollToSection(600)
+    expect(glow.style.transform).toBe(small)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -273,6 +309,162 @@ describe('native End Poem', () => {
     expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
     expect(document.activeElement?.id).toBe('top')
     scroll.mockRestore()
+  })
+
+  describe('pulling the poem open', () => {
+    let y = 0
+    beforeEach(() => {
+      y = 0
+      Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y })
+      vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => move(options.top! - y)) as typeof window.scrollTo)
+    })
+    afterEach(() => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0, writable: true })
+    })
+    const move = (px: number) => {
+      y += px
+      sectionTop -= px
+      window.dispatchEvent(new Event('scroll'))
+    }
+    const touch = (type: string, touches = 1) => {
+      const event = new Event(type, { cancelable: true })
+      Object.defineProperty(event, 'touches', { value: Array(touches).fill({ clientY: 0 }) })
+      window.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+    const drag = (px: number, step = 10) => {
+      for (let i = 0; i < Math.abs(px) / step; i++) {
+        move(Math.sign(px) * step)
+        wait(16)
+      }
+    }
+    const wheel = (px: number, times: number, gap = 60) => {
+      for (let i = 0; i < times; i++) {
+        window.dispatchEvent(new WheelEvent('wheel', { deltaY: px }))
+        move(px)
+        wait(gap)
+      }
+    }
+    const start = (pulled = 0) => {
+      const { container } = mount()
+      scrollToSection(atPull(pulled))
+      const stage = container.querySelector<HTMLElement>('.bottom-end-stage')!
+      const words = [...container.querySelectorAll<HTMLElement>('.bottom-end-word')]
+      return {
+        // The browser shows whichever is lower: the pinned box or the page in flow.
+        top: () => Math.max(parseFloat(stage.style.top), sectionTop),
+        ink: () => words.reduce((sum, word) => sum + Number(word.style.opacity), 0),
+      }
+    }
+
+    it('reveals with the finger, holds while it rests, and sinks shut on release', () => {
+      const { top, ink } = start()
+      const shut = top()
+      touch('touchstart')
+      drag(720)
+      const held = { top: top(), ink: ink() }
+      expect(held.ink).toBeGreaterThan(10)
+      expect(held.top).toBeLessThan(shut - layout.lead)
+      wait(5000)
+      expect({ top: top(), ink: ink() }).toEqual(held)
+      expect(vi.getTimerCount()).toBe(0)
+      touch('touchend', 0)
+      let last = held
+      for (let i = 0; i < 200; i++) {
+        wait(16)
+        const now = { top: top(), ink: ink() }
+        expect(now.top).toBeGreaterThanOrEqual(last.top - 0.01)
+        expect(now.top - last.top).toBeLessThan(20)
+        expect(now.ink).toBeLessThanOrEqual(last.ink + 0.01)
+        last = now
+      }
+      expect(last.ink).toBe(0)
+      expect(top()).toBeCloseTo(shut)
+      expect(sectionTop).toBeCloseTo(atPull(0))
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('can be caught while sinking, and a second swipe finishes the poem', () => {
+      const { top, ink } = start()
+      touch('touchstart')
+      drag(900)
+      wait(200)
+      touch('touchend', 0)
+      wait(500)
+      const sinking = top()
+      touch('touchstart')
+      wait(32)
+      expect(top()).toBeCloseTo(sinking, 0)
+      drag(900)
+      touch('touchend', 0)
+      wait(3000)
+      expect(ink()).toBe(WORDS)
+      expect(hasFound('endpoem')).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('holds between wheel steps, then sinks shut', () => {
+      const { ink } = start()
+      wheel(100, 6, 300)
+      const held = ink()
+      expect(held).toBeGreaterThan(5)
+      wait(150)
+      expect(ink()).toBeGreaterThanOrEqual(held)
+      wait(4000)
+      expect(ink()).toBe(0)
+      expect(sectionTop).toBeCloseTo(atPull(0))
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('shows every word when the wheel is spun, and stays open', () => {
+      const { top, ink } = start()
+      let last = top()
+      let partial = 0
+      for (let i = 0; i < 100; i++) {
+        if (i < 20) {
+          window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }))
+          move(100)
+        }
+        wait(16)
+        if (ink() > 1 && ink() < WORDS - 1) partial++
+        expect(top()).toBeLessThanOrEqual(last + 0.5)
+        last = top()
+      }
+      expect(partial).toBeGreaterThan(15)
+      wait(3000)
+      expect(ink()).toBe(WORDS)
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('springs back open after a small step up, but a longer one closes it', () => {
+      const { ink } = start(1.02)
+      touch('touchstart')
+      drag(-120)
+      expect(ink()).toBeLessThan(WORDS)
+      wait(200)
+      touch('touchend', 0)
+      wait(3000)
+      expect(ink()).toBe(WORDS)
+      touch('touchstart')
+      drag(-400)
+      wait(200)
+      touch('touchend', 0)
+      wait(4000)
+      expect(ink()).toBe(0)
+      expect(sectionTop).toBeCloseTo(atPull(0))
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('never pulls against links, the keyboard or the scrollbar', () => {
+      const { ink } = start()
+      drag(700)
+      const shown = ink()
+      expect(shown).toBeGreaterThan(5)
+      wait(4000)
+      expect(ink()).toBe(shown)
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('does not intercept wheel or touch on the home ending', () => {

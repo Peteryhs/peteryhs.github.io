@@ -11,9 +11,11 @@ export const SECRETS = [
   { id: 'streak', name: 'Lit the streak', where: 'About' },
   { id: 'derez', name: 'De-rezzed Peter', where: 'About' },
   { id: 'crossref', name: 'Traced a tool', where: 'Experience' },
+  { id: 'shutter', name: 'Took a photo', where: 'Hobbies' },
   { id: 'miner', name: 'Mined a block', where: 'Hobbies' },
   { id: 'diamonds', name: 'Diamonds!', where: 'Hobbies' },
   { id: 'honk', name: 'Got honked at', where: 'Footer' },
+  { id: 'heist', name: 'Lost your cursor to a goose', where: 'Footer' },
   { id: 'bounce', name: 'Pulled past the end', where: 'The very bottom' },
   { id: 'palette', name: 'Found the palette', where: 'Anywhere' },
   { id: 'summit', name: 'Planted a flag', where: 'Experience' },
@@ -22,6 +24,20 @@ export const SECRETS = [
 ] as const
 
 export type SecretId = (typeof SECRETS)[number]['id']
+
+// Flappy, the summit and the cursor heist need a wide screen or a mouse, so the
+// crown leaves those out and a phone can still earn it.
+const DESKTOP_ONLY = 3
+
+/** Finding details dresses up the footer goose: a scarf, then a crown, then royal manners. */
+export const SCARF_AT = 6
+export const CROWN_AT = SECRETS.length - DESKTOP_ONLY
+
+export const gooseReward = (found: number) => ({
+  scarf: found >= SCARF_AT,
+  crown: found >= CROWN_AT,
+  complete: found >= SECRETS.length,
+})
 
 interface SecretsState {
   found: ReadonlySet<SecretId>

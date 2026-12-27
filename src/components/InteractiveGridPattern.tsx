@@ -10,8 +10,6 @@ import {
 import {
   buildWeatherMorphParticles,
   createTapestryRuntime,
-  fetchWaterlooWeather,
-  getDefaultWeather,
   getTapestryPalette,
   MORPH_DURATION_MS,
   PIXEL_TAPESTRY_CELL,
@@ -23,8 +21,8 @@ import {
   type MorphParticle,
   type StageMode,
   type TapestryRuntime,
-  type WeatherInfo,
 } from './weatherTapestryEngine'
+import { useWaterlooWeather } from '../hooks/waterlooWeather'
 import { discover } from '../hooks/secrets'
 
 interface InteractiveGridPatternProps {
@@ -82,8 +80,9 @@ export function InteractiveGridPattern({
   const [lane, setLane] = useState<LaneRect | null>(null)
   const laneRef = useRef<LaneRect | null>(null)
 
-  const [weather, setWeather] = useState<WeatherInfo>(getDefaultWeather)
-  const weatherRef = useRef<WeatherInfo>(weather)
+  const weather = useWaterlooWeather()
+  const weatherRef = useRef(weather)
+  weatherRef.current = weather
 
   const [mode, setMode] = useState<StageMode>('tapestry')
   const modeRef = useRef<StageMode>('tapestry')
@@ -122,16 +121,6 @@ export function InteractiveGridPattern({
       window.clearTimeout(dissolveTimerRef.current)
       dissolveTimerRef.current = null
     }
-  }, [])
-
-  // Fetch live Waterloo weather once (cached 30 min in sessionStorage, instant time-of-day fallback)
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchWaterlooWeather(controller.signal).then((info) => {
-      weatherRef.current = info
-      setWeather(info)
-    })
-    return () => controller.abort()
   }, [])
 
   // Measure the full About grid container + the open right-side desktop Flappy lane

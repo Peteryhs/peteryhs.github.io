@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { resetSecrets, SECRETS, useSecrets } from '../hooks/secrets'
+import { CROWN_AT, gooseReward, resetSecrets, SCARF_AT, SECRETS, useSecrets } from '../hooks/secrets'
 
 function PixelGem() {
   return (
@@ -8,6 +8,14 @@ function PixelGem() {
       <path className="px-gem-shine" d="M2 1h2v1h-2zM1 2h1v1h-1z" />
     </svg>
   )
+}
+
+function rewardLine(found: number) {
+  const { scarf, crown, complete } = gooseReward(found)
+  if (complete) return 'That is everything. All hail the goose.'
+  if (crown) return 'The goose has a crown. Find the rest and it will act like it.'
+  if (scarf) return `The goose has a scarf. ${CROWN_AT - found} more for a crown.`
+  return `${SCARF_AT - found} more and the goose gets a scarf.`
 }
 
 /** Footer counter. Opens a list of what has been found and where the rest hide. */
@@ -39,6 +47,7 @@ export function SecretsTracker() {
       <button
         type="button"
         className="secrets-chip"
+        data-complete={gooseReward(found.size).complete}
         aria-expanded={open}
         aria-controls="secrets-panel"
         aria-label={`${found.size} of ${SECRETS.length} hidden details found`}
@@ -56,6 +65,7 @@ export function SecretsTracker() {
       {open && (
         <div className="secrets-panel" data-align={alignLeft ? 'left' : 'right'} id="secrets-panel" role="group" aria-label="Hidden details">
           <p className="secrets-title">Hidden details</p>
+          <p className="secrets-reward">{rewardLine(found.size)}</p>
           <ul className="secrets-list">
             {SECRETS.map((secret) => {
               const got = found.has(secret.id)

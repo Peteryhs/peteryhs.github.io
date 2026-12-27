@@ -19,7 +19,7 @@ try {
     await page.waitForSelector('.bottom-ending')
     await page.evaluate(() => document.fonts.ready)
 
-    const { samples, rise } = await page.evaluate(async step => {
+    const { samples, rise, lead, reading } = await page.evaluate(async step => {
       const rect = el => el.getBoundingClientRect()
       const poem = document.querySelector('.bottom-end-poem')
       const contact = document.querySelector('#contact .contact-board')
@@ -40,12 +40,18 @@ try {
       }
       const start = scrollY + rect(lines[0]).bottom + 64 - innerHeight
       const rise = rect(lines.at(-1)).bottom - rect(lines[0]).bottom
-      const complete = start + words.length * step
+      // The scroll distance of the pull is whatever keeps the page pinned.
+      const track = document.querySelector('.bottom-end-track')
+      const shut = scrollY + rect(copyright).bottom - innerHeight
+      const lead = start - shut
+      const pull = track.offsetHeight - document.querySelector('.bottom-end-stage').offsetHeight + lead + rise
+      const first = shut + Math.max(0.16 * pull, 1.25 * lead)
+      const complete = shut + pull
       const end = document.documentElement.scrollHeight - innerHeight
       const positions = [
-        start - step,
-        start - 1,
-        ...words.map((_, i) => start + (i + 0.4) * step),
+        shut - step,
+        shut - 1,
+        ...words.map((_, i) => first + (i + 0.4) * (complete - first) / words.length),
         complete + 1,
         complete + step / 2,
         end,
@@ -62,15 +68,17 @@ try {
           contactGap: rect(copyright).top - rect(contact).bottom,
           hobbiesGap: rect(copyright).top - rect(hobbies).bottom,
           verseGap: rect(poem).top - rect(copyright).bottom,
+          verseTop: rect(lines[0]).top - rect(copyright).bottom,
           copyright: rect(copyright).top,
           sky: Number(getComputedStyle(scene).opacity),
           skyBottom: rect(scene).bottom,
           footerTop: rect(document.querySelector('.bottom-mega-footer')).top,
           y: words.map(word => rect(word).top),
           opacity: words.map(word => Number(word.style.opacity)),
+          fading: words.map(word => word.style.filter !== ''),
         })
       }
-      return { samples, rise }
+      return { samples, rise, lead, reading: complete - first }
     }, WORD_SCROLL_PX)
 
     const gaps = samples.flatMap(sample => sample.gaps)
@@ -78,22 +86,26 @@ try {
     for (const key of ['contactGap', 'hobbiesGap', 'verseGap']) {
       assert.ok(samples.every(sample => Math.abs(sample[key] - samples[0][key]) < 1), `${label} changed ${key}`)
     }
+    assert.ok(samples[0].verseTop < 110, `${label} empty space above the verse`)
     const forward = samples.slice(0, Math.ceil(samples.length / 2))
     assert.ok(forward[0].opacity.every(value => value === 0), `${label} early reveal`)
     const reveal = forward.slice(2, -3)
     const nativeStep = (a, b) => Math.abs(a.copyright - b.copyright - (b.scroll - a.scroll)) < 1
     assert.ok(nativeStep(forward[0], forward[1]), `${label} slow before reveal`)
     for (const [i, sample] of reveal.entries()) {
-      assert.ok(sample.opacity.slice(0, i).every(value => value === 1), `${label} unsettled words before ${i}`)
-      assert.ok(sample.opacity[i] > 0 && sample.opacity[i] < 1, `${label} missing fade for word ${i}`)
-      assert.ok(sample.opacity.slice(i + 1).every(value => value === 0), `${label} skipped ahead at ${i}`)
-      assert.ok(sample.y[i] >= 0 && sample.y[i] < height, `${label} word ${i} off screen`)
+      assert.ok(sample.opacity.slice(0, Math.max(0, i - 2)).every(value => value === 1), `${label} unsettled words before ${i}`)
+      const fading = sample.fading.flatMap((active, j) => active ? [j] : [])
+      assert.ok(fading.length >= 1 && fading.length <= 3, `${label} missing fade near word ${i}`)
+      assert.ok(sample.opacity.slice(i + 2).every(value => value === 0), `${label} skipped ahead at ${i}`)
+      assert.ok(fading.every(j => sample.y[j] >= 0 && sample.y[j] < height), `${label} word ${i} off screen`)
       const moved = reveal[0].copyright - sample.copyright
-      assert.ok(Math.abs(moved - rise * i / reveal.length) < 1, `${label} uneven rise at word ${i}`)
+      // Browsers round the scroll position, so compare with where it really landed.
+      const expected = rise * (sample.scroll - reveal[0].scroll) / reading
+      assert.ok(Math.abs(moved - expected) < 1, `${label} uneven rise at word ${i}: ${moved} vs ${expected}`)
       assert.ok(sample.sky === 0 && sample.footerTop >= height, `${label} early landscape or footer at word ${i}`)
     }
     assert.ok(forward.at(-3).opacity.every(value => value === 1), `${label} incomplete reveal`)
-    assert.ok(Math.abs(forward[1].copyright - forward.at(-3).copyright - rise) < 4, `${label} jump at release`)
+    assert.ok(Math.abs(forward[1].copyright - forward.at(-3).copyright - rise - lead) < 4, `${label} jump at release`)
     assert.ok(nativeStep(forward.at(-3), forward.at(-2)), `${label} slow after reveal`)
     assert.ok(forward.at(-2).sky > 0 && forward.at(-2).sky < 1 && forward.at(-2).footerTop > height, `${label} sky should fade in before footer`)
     const final = forward.at(-1)
@@ -103,10 +115,13 @@ try {
       const returning = samples.at(-1 - i)
       assert.ok(sample.y.every((y, j) => Math.abs(y - returning.y[j]) < 1), `${label} shifted on return at ${i}`)
       if (i > 0) assert.ok(sample.y.every((y, j) => y <= forward[i - 1].y[j] + 0.1), `${label} bounce at ${i}`)
-      assert.deepEqual(sample.opacity, returning.opacity, `${label} ink changed on return at ${i}`)
+      // Layout snaps to 1/64px, which can move the last digit of a fading word.
+      assert.ok(sample.opacity.every((value, j) => Math.abs(value - returning.opacity[j]) < 0.005), `${label} ink changed on return at ${i}: scroll ${sample.scroll} and ${returning.scroll}, copyright ${sample.copyright} and ${returning.copyright}, ink ${sample.opacity.slice(0, 4)} and ${returning.opacity.slice(0, 4)}`)
     }
     await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.end-landscape')).opacity === '1')
+    const strip = await page.evaluate(() => document.documentElement.scrollHeight - scrollY - document.querySelector('.bottom-mega-footer').getBoundingClientRect().bottom)
+    assert.ok(strip < 1, `${label} ${strip}px of empty page below the footer`)
     const anchor = await page.evaluate(async () => {
       const section = document.querySelector('#projects')
       section.scrollIntoView({ block: 'start', behavior: 'instant' })

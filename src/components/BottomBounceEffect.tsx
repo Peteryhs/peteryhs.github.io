@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { END_POEM_LINES } from '../content/endPoem'
 import { discover } from '../hooks/secrets'
-import { footerParallax, horizonGlow, lineRiseProgress, pageRise, WORD_SCROLL_PX, wordEmergence, wordFade } from './endPoemEngine'
+import { footerParallax, horizonGlow, lineRiseProgress, pullDistance, WORD_SCROLL_PX, wordEmergence, wordFade } from './endPoemEngine'
 import { EndLandscape } from './EndLandscape'
+import { createPoemElastic, type PoemView } from './poemElastic'
 import { usePlainBounce } from './usePlainBounce'
 
 const EDGE_GAP = 64
+const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Escape']
 const POEM = END_POEM_LINES.map((line) => ({ line, words: line.text.split(' ') }))
 const randomTone = () => Math.random() < 0.5 ? 'blue' : 'yellow'
 
@@ -55,35 +57,58 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     let rise = 0
     let copyrightBottom = 0
     let sunDepth = 0
-    let sunSize = 0
-    let width = 0
+    let lineFraction = 0
+    let light = 0
     let footerHeight = 0
     let visible = false
     let previousProgress = -1
+    let anchorOffset = 0
+    let near = true
+    let pinnedTop = ''
 
-    const update = () => {
+    // scrollIntoView includes the sticky offset of its target. Set it on the
+    // sections themselves: a variable on the wrapper restyles the whole page.
+    const offsetAnchors = (offset: number) => {
+      if (offset === anchorOffset) return
+      anchorOffset = offset
+      for (const section of wrapper.querySelectorAll<HTMLElement>('.longform-section')) {
+        section.style.scrollMarginTop = offset ? `calc(2rem + ${offset}px)` : ''
+      }
+    }
+
+    const total = words.length * WORD_SCROLL_PX
+    const coarse = window.matchMedia('(pointer: coarse)')
+    const layout = () => ({ lead: readingHeight - copyrightBottom, rise, total, light, viewport, coarse: coarse.matches })
+    // Scroll position of the last word, which is not the same as its reading position.
+    const openAt = () => pullDistance(layout()) - (readingHeight - copyrightBottom)
+    // Only measure the section in normal flow. Sticky positioning and
+    // individual word lifts never feed back into the scroll distance.
+    const read = () => viewport - track.getBoundingClientRect().top - readingHeight
+
+    const paint = ({ position, lift }: PoemView) => {
       if (reduced.matches) return
-      // Only measure the section in normal flow. Sticky positioning and
-      // individual word lifts never feed back into the scroll distance.
       const box = track.getBoundingClientRect()
-      const depth = Math.max(0, viewport - box.top)
-      if (depth <= copyrightBottom && !visible && previousProgress >= 0) return
-      if (depth <= copyrightBottom && visible) setTone(randomTone())
-      visible = depth > copyrightBottom
-
+      const distance = viewport - box.top - readingHeight
+      const depth = Math.max(0, position + readingHeight)
+      // Move a single sticky box. The browser handles normal scroll on either
+      // side of the reveal, including when the reader reverses.
+      const top = `${viewport - readingHeight - lift}px`
+      if (top !== pinnedTop) {
+        pinnedTop = top
+        stage.style.top = top
+      }
+      offsetAnchors(Math.max(0, Math.min(openAt() - rise, distance - lift)))
       const progress = lineRiseProgress(depth, readingHeight)
-      // Move a single sticky box upward. The browser handles normal scroll
-      // on either side of the reveal, including when the reader reverses.
-      const lifted = pageRise(progress, words.length, rise)
-      stage.style.top = `${viewport - readingHeight - lifted}px`
-      // scrollIntoView includes the sticky offset of its target.
-      const offset = Math.min(progress, words.length) * WORD_SCROLL_PX - lifted
-      wrapper.style.setProperty('--end-offset', offset ? `${offset}px` : '')
-      const after = Math.max(0, progress - words.length) * WORD_SCROLL_PX
+      const closed = depth <= copyrightBottom + 0.01
+      if (closed && !visible && previousProgress >= 0) return
+      if (closed && visible) setTone(randomTone())
+      visible = !closed
+
+      const after = Math.max(0, position - total)
       landscape.style.opacity = String(Math.min(1, after / EDGE_GAP))
       for (const [index, word] of words.entries()) {
-        const p = wordFade(progress, index)
-        if (previousProgress >= 0 && p === wordFade(previousProgress, index)) continue
+        const p = wordFade(progress, index, words.length)
+        if (previousProgress >= 0 && p === wordFade(previousProgress, index, words.length)) continue
         const { opacity, blurPx, glowStrength, risePx } = wordEmergence(p)
         word.style.opacity = opacity.toFixed(3)
         word.style.translate = risePx ? `0 ${risePx.toFixed(2)}px` : ''
@@ -94,9 +119,9 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
       }
       previousProgress = progress
 
-      const light = horizonGlow(window.innerHeight - box.top - copyrightBottom, sunDepth, sunSize, width)
-      glow.style.transform = `scale(${light.scaleX}, ${light.scaleY})`
-      glow.style.opacity = String(light.opacity)
+      const horizon = horizonGlow(window.innerHeight - box.top - copyrightBottom + position - distance, readingHeight - copyrightBottom, readingHeight - copyrightBottom + total, sunDepth, lineFraction)
+      glow.style.transform = `scale(${horizon.scaleX}, ${horizon.scaleY})`
+      glow.style.opacity = String(horizon.opacity)
 
       const parallax = footerParallax((window.innerHeight - box.bottom) / footerHeight, footerHeight)
       if (brandRef.current) brandRef.current.style.translate = `0 ${parallax.brandY.toFixed(2)}px`
@@ -106,9 +131,25 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
       }
     }
 
+    const elastic = createPoemElastic({
+      read,
+      layout,
+      paint,
+      enabled: () => near && !reduced.matches,
+    })
+
+    // The rest of the page scrolls without measuring anything down here.
+    const proximity = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+      near = entries[entries.length - 1].isIntersecting
+      elastic.draw()
+    }, { rootMargin: '100% 0px' })
+
     const resize = () => {
       if (reduced.matches) {
-        wrapper.style.removeProperty('--end-offset')
+        elastic.finish()
+        pinnedTop = ''
+        stage.style.top = ''
+        offsetAnchors(0)
         return
       }
       // Use the same stable viewport as CSS so mobile browser bars cannot
@@ -116,6 +157,7 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
       viewport = parseFloat(getComputedStyle(ending).minHeight) || window.innerHeight
       footerHeight = footer.getBoundingClientRect().height || 1
       inner.style.setProperty('--footer-height', `${footerHeight}px`)
+      light = glow.offsetHeight
       const page = stage.getBoundingClientRect()
       copyrightBottom = copyright ? copyright.getBoundingClientRect().bottom - page.top : 0
       const firstBottom = firstLine.getBoundingClientRect().bottom
@@ -126,18 +168,18 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
       // Subtract it so the sticky boundary releases exactly on the final word.
       const scene = inner.getBoundingClientRect()
       track.style.setProperty('--scene-height', `${scene.height}px`)
-      track.style.setProperty('--track-height', `${page.height + words.length * WORD_SCROLL_PX - rise}px`)
+      track.style.setProperty('--track-height', `${page.height + openAt() - rise}px`)
       previousProgress = -1
       const sunBox = sun.getBoundingClientRect()
-      sunSize = sunBox.width
       // On short screens the sun can already be at the edge when the sky fades in.
-      const revealEnd = readingHeight + words.length * WORD_SCROLL_PX
-      sunDepth = Math.max(sunBox.top - track.getBoundingClientRect().top, revealEnd) + sunBox.height / 2 - copyrightBottom
-      width = scene.width
-      update()
+      const revealEnd = readingHeight + total
+      sunDepth = Math.max(sunBox.top - track.getBoundingClientRect().top + total - openAt(), revealEnd) + sunBox.height / 2 - copyrightBottom
+      lineFraction = firstLine.getBoundingClientRect().width / Math.max(1, scene.width)
+      elastic.draw()
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.includes(event.key)) elastic.finish()
       if (event.key !== 'Escape' || event.defaultPrevented || reduced.matches || !copyright) return
       const distance = track.getBoundingClientRect().top + copyrightBottom - window.innerHeight
       if (distance >= 0) return
@@ -156,18 +198,21 @@ export function BottomBounceEffect({ children, enableEndPoem = false, siteFooter
     observer?.observe(wrapper)
     observer?.observe(sun)
     resize()
-    window.addEventListener('scroll', update, { passive: true })
+    proximity?.observe(inner)
     window.addEventListener('resize', resize)
     window.addEventListener('keydown', onKeyDown)
     reduced.addEventListener('change', resize)
+    coarse.addEventListener('change', resize)
     return () => {
       observer?.disconnect()
-      wrapper.style.removeProperty('--end-offset')
+      proximity?.disconnect()
+      offsetAnchors(0)
       stage.style.top = ''
-      window.removeEventListener('scroll', update)
+      elastic.destroy()
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', onKeyDown)
       reduced.removeEventListener('change', resize)
+      coarse.removeEventListener('change', resize)
     }
   }, [enableEndPoem])
 

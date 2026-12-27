@@ -71,7 +71,7 @@ describe('ContactSection', () => {
     expect(container.querySelector('.contact-heading-row .contact-clock')).toBeNull()
     expect(container.querySelector('.contact-direct .contact-clock')).not.toBeNull()
     expect(container.querySelector('.contact-status-dot')).toBeNull()
-    expect(container.querySelector('.contact-clock .sr-only')?.textContent).toMatch(/It is \d\d:\d\d for me/)
+    expect(container.querySelector('.contact-clock')?.textContent).toMatch(/^It’s \d\d:\d\d for me, so I[^·]+(asleep|awake)\.$/)
 
     const emails = container.querySelectorAll('a[href="mailto:contact@mail.peteryhs.com"]')
     expect(emails).toHaveLength(1)
@@ -234,8 +234,9 @@ describe('End poem and closing footer', () => {
 describe('CameraGearDock', () => {
   it('uses native toggle buttons that report pressed state', () => {
     render(<CameraGearDock />)
-    const buttons = screen.getAllByRole('button')
-    expect(buttons).toHaveLength(4)
+    expect(screen.getAllByRole('button')).toHaveLength(4)
+    const buttons = screen.getAllByRole('button').filter((button) => !button.matches('.gear-shutter'))
+    expect(buttons).toHaveLength(3)
     buttons.forEach((button) => expect(button).toHaveAttribute('aria-pressed', 'false'))
 
     fireEvent.click(buttons[1])

@@ -5,6 +5,7 @@ import {
   PIPE_WIDTH,
   type AmbientFlight,
 } from './flappyBirdEngine'
+import type { WeatherMood } from '../hooks/waterlooWeather'
 
 export const TAPESTRY_CELL = 20
 export const PIXEL_TAPESTRY_CELL = 15
@@ -12,13 +13,6 @@ export const PIXEL_GRID_MAJOR = 30
 export const MORPH_DURATION_MS = 560
 
 export type StageMode = 'tapestry' | 'morphing' | 'playing' | 'crashed'
-export type WeatherMood = 'clear' | 'rain' | 'fog' | 'wind' | 'snow' | 'dusk'
-
-export interface WeatherInfo {
-  mood: WeatherMood
-  label: string
-  tempC: number | null
-}
 
 export interface LaneRect {
   left: number
@@ -94,9 +88,6 @@ export interface TapestryRuntime {
   mouseActive: boolean
   blobs: ShapeBlob[]
 }
-
-const WEATHER_CACHE_KEY = 'peter-waterloo-weather-v1'
-const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000
 
 const BAYER4 = [
   [0, 8, 2, 10],
@@ -211,83 +202,6 @@ export function createTapestryRuntime(): TapestryRuntime {
     mouseStrength: 0,
     mouseActive: false,
     blobs: [],
-  }
-}
-
-export function getDefaultWeather(): WeatherInfo {
-  const hour = new Date().getHours()
-  if (hour >= 18 || hour < 6) {
-    return { mood: 'dusk', label: 'Waterloo · Dusk', tempC: null }
-  }
-  return { mood: 'clear', label: 'Waterloo · Clear', tempC: null }
-}
-
-function classifyWmoWeather(code: number, windKmh: number, isDay: number): { mood: WeatherMood; desc: string } {
-  if ([71, 73, 75, 77, 85, 86].includes(code)) {
-    return { mood: 'snow', desc: 'Snow' }
-  }
-  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code)) {
-    return { mood: 'rain', desc: 'Rain' }
-  }
-  if ([45, 48].includes(code)) {
-    return { mood: 'fog', desc: 'Mist' }
-  }
-  if (windKmh >= 24) {
-    return { mood: 'wind', desc: 'Windy' }
-  }
-  if (code === 3) {
-    return { mood: 'fog', desc: 'Overcast' }
-  }
-  if (!isDay) {
-    return { mood: 'dusk', desc: 'Clear Night' }
-  }
-  return { mood: 'clear', desc: code === 0 ? 'Clear' : 'Partly Cloudy' }
-}
-
-export async function fetchWaterlooWeather(signal?: AbortSignal): Promise<WeatherInfo> {
-  try {
-    const cachedRaw = sessionStorage.getItem(WEATHER_CACHE_KEY)
-    if (cachedRaw) {
-      const cached = JSON.parse(cachedRaw) as { ts: number; info: WeatherInfo }
-      if (Date.now() - cached.ts < WEATHER_CACHE_TTL_MS && cached.info?.mood) {
-        return cached.info
-      }
-    }
-  } catch {
-    // ignore storage failures
-  }
-
-  try {
-    const url =
-      'https://api.open-meteo.com/v1/forecast?latitude=43.4643&longitude=-80.5204&current=temperature_2m,weather_code,wind_speed_10m,is_day&timezone=America%2FToronto'
-    const res = await fetch(url, { signal })
-    if (!res.ok) return getDefaultWeather()
-    const data = (await res.json()) as {
-      current?: {
-        temperature_2m?: number
-        weather_code?: number
-        wind_speed_10m?: number
-        is_day?: number
-      }
-    }
-    const cur = data.current
-    if (!cur || typeof cur.weather_code !== 'number') return getDefaultWeather()
-
-    const tempC = typeof cur.temperature_2m === 'number' ? Math.round(cur.temperature_2m) : null
-    const windKmh = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 0
-    const isDay = typeof cur.is_day === 'number' ? cur.is_day : 1
-    const { mood, desc } = classifyWmoWeather(cur.weather_code, windKmh, isDay)
-    const label = tempC !== null ? `Waterloo · ${tempC}°C · ${desc}` : `Waterloo · ${desc}`
-    const info: WeatherInfo = { mood, label, tempC }
-
-    try {
-      sessionStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), info }))
-    } catch {
-      // ignore storage failures
-    }
-    return info
-  } catch {
-    return getDefaultWeather()
   }
 }
 
